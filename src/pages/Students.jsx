@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 
 function Students() {
@@ -14,9 +15,22 @@ function Students() {
     const [search, setSearch] = useState("");
     const [sortOrder, setSortOrder] = useState("asc");
     const [currentPage, setCurrentPage] = useState(1);
-const studentsPerPage = 5;
-
     const [creating, setCreating] = useState(false);
+    const [showForm, setShowForm] = useState(false);
+
+    const studentsPerPage = 5;
+    const totalPages = Math.max(
+        1,
+        Math.ceil(
+            students.filter((student) => {
+                const query = search.trim().toLowerCase();
+                return (
+                    String(student.name ?? "").toLowerCase().includes(query) ||
+                    String(student.department ?? "").toLowerCase().includes(query)
+                );
+            }).length / studentsPerPage
+        )
+    );
 
     const handleCreateStudent = async (e) => {
         e.preventDefault();
@@ -25,20 +39,24 @@ const studentsPerPage = 5;
             setMessage("Student name is required");
             return;
         }
+
         if (!age || Number(age) < 15 || Number(age) > 100) {
             setMessage("Age must be between 15 and 100");
             return;
         }
+
         if (!department.trim()) {
             setMessage("Department is required");
             return;
         }
-        if (!year || Number(year) < 1 || Number(year) > 10) {
-            setMessage("Year must be between 1 and 10");
+
+        if (!year || Number(year) < 1 || Number(year) > 6) {
+            setMessage("Year must be between 1 and 6");
             return;
         }
 
         setCreating(true);
+        setMessage("");
 
         const token = localStorage.getItem("token");
 
@@ -64,14 +82,13 @@ const studentsPerPage = 5;
                 return;
             }
 
-            setStudents((prevStudents) => [...prevStudents, data]);
+            setStudents((prev) => [...prev, data]);
             setCurrentPage(1);
-
             setName("");
             setAge("");
             setDepartment("");
             setYear("");
-
+            setShowForm(false);
             setMessage("Student created successfully!");
         } catch (error) {
             setMessage("Could not connect to the server");
@@ -81,21 +98,24 @@ const studentsPerPage = 5;
     };
 
     const handleDeleteStudent = async (id) => {
-        const confirmed = window.confirm("Are you sure you want to delete this student?");
+        const confirmed = window.confirm(
+            "Are you sure you want to delete this student?"
+        );
 
-        if (!confirmed) {
-            return;
-        }
+        if (!confirmed) return;
 
         const token = localStorage.getItem("token");
 
         try {
-            const response = await fetch(`http://localhost:3000/api/students/${id}`, {
-                method: "DELETE",
-                headers: {
-                    Authorization: `Bearer ${token}`
+            const response = await fetch(
+                `http://localhost:3000/api/students/${id}`,
+                {
+                    method: "DELETE",
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
                 }
-            });
+            );
 
             const data = await response.json();
 
@@ -104,7 +124,17 @@ const studentsPerPage = 5;
                 return;
             }
 
-            setStudents((prevStudents) => prevStudents.filter((student) => student._id !== id));
+            const updatedStudents = students.filter(
+                (student) => student._id !== id
+            );
+
+            setStudents(updatedStudents);
+            setCurrentPage((page) =>
+                Math.min(
+                    page,
+                    Math.max(1, Math.ceil(updatedStudents.length / studentsPerPage))
+                )
+            );
             setMessage("Student deleted successfully!");
         } catch (error) {
             setMessage("Could not connect to the server");
@@ -112,84 +142,86 @@ const studentsPerPage = 5;
     };
 
     const handleUpdateStudent = async () => {
-   setUpdating(true);
+        if (!editingStudent) return;
 
-    const { _id, name, age, department, year } = editingStudent;
+        const { _id, name, age, department, year } = editingStudent;
 
-    if (!name.trim()) {
-        setMessage("Student name is required");
-        return;
-    }
-
-    if (!age || Number(age) < 15 || Number(age) > 100) {
-        setMessage("Age must be between 15 and 100");
-        return;
-    }
-
-    if (!department.trim()) {
-        setMessage("Department is required");
-        return;
-    }
-
-    if (!year || Number(year) < 1 || Number(year) > 6) {
-        setMessage("Year must be between 1 and 6");
-        return;
-    }
-
-    const token = localStorage.getItem("token");
-
-    try {
-        const response = await fetch(
-            `http://localhost:3000/api/students/${_id}`,
-            {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`
-                },
-                body: JSON.stringify({
-                    name,
-                    age: Number(age),
-                    department,
-                    year: Number(year)
-                })
-            }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            setMessage(data.message);
+        if (!name.trim()) {
+            setMessage("Student name is required");
             return;
         }
 
-        setStudents((prevStudents) =>
-            prevStudents.map((student) =>
-                student._id === _id ? data : student
-            )
-        );
+        if (!age || Number(age) < 15 || Number(age) > 100) {
+            setMessage("Age must be between 15 and 100");
+            return;
+        }
 
-        setEditingStudent(null);
+        if (!department.trim()) {
+            setMessage("Department is required");
+            return;
+        }
 
-        setMessage("Student updated successfully!");
+        if (!year || Number(year) < 1 || Number(year) > 6) {
+            setMessage("Year must be between 1 and 6");
+            return;
+        }
 
-    } catch (error) {
-    setMessage("Could not connect to the server");
-} finally {
-    setUpdating(false);
-}
-};
+        setUpdating(true);
+        setMessage("");
+
+        const token = localStorage.getItem("token");
+
+        try {
+            const response = await fetch(
+                `http://localhost:3000/api/students/${_id}`,
+                {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        name: name.trim(),
+                        age: Number(age),
+                        department: department.trim(),
+                        year: Number(year)
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                setMessage(data.message || "Failed to update student.");
+                return;
+            }
+
+            setStudents((prev) =>
+                prev.map((student) => student._id === _id ? data : student)
+            );
+
+            setEditingStudent(null);
+            setMessage("Student updated successfully!");
+        } catch (error) {
+            setMessage("Could not connect to the server");
+        } finally {
+            setUpdating(false);
+        }
+    };
 
     useEffect(() => {
         const getStudents = async () => {
             const token = localStorage.getItem("token");
 
             try {
-                const response = await fetch("http://localhost:3000/api/students", {
-                    headers: {
-                        Authorization: `Bearer ${token}`
+                const response = await fetch(
+                    "http://localhost:3000/api/students",
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
                     }
-                });
+                );
 
                 const data = await response.json();
 
@@ -214,201 +246,477 @@ const studentsPerPage = 5;
     }, [search, sortOrder]);
 
     const filteredStudents = students
-    .filter((student) => {
-        const query = search.trim().toLowerCase();
-        const studentName = String(student.name ?? "").toLowerCase();
-        const studentDepartment = String(student.department ?? "").toLowerCase();
+        .filter((student) => {
+            const query = search.trim().toLowerCase();
+            return (
+                String(student.name ?? "").toLowerCase().includes(query) ||
+                String(student.department ?? "").toLowerCase().includes(query)
+            );
+        })
+        .sort((a, b) => {
+            const comparison = String(a.name ?? "").localeCompare(
+                String(b.name ?? "")
+            );
+            return sortOrder === "asc" ? comparison : -comparison;
+        });
 
-        return studentName.includes(query) || studentDepartment.includes(query);
-    })
-    .sort((a, b) => {
-        const comparison = String(a.name ?? "").localeCompare(String(b.name ?? ""));
-
-        return sortOrder === "asc" ? comparison : -comparison;
-    });
+    const visibleStudents = filteredStudents.slice(
+        (currentPage - 1) * studentsPerPage,
+        currentPage * studentsPerPage
+    );
 
     return (
-        <div>
-            <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name or department"
-            />
-            <select
-                value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value)}
-            >
-                <option value="asc">Name: A → Z</option>
-                <option value="desc">Name: Z → A</option>
-            </select>
-
-            {message && <p>{message}</p>}
-
-            <form onSubmit={handleCreateStudent}>
+        <div className="students-page">
+            <div className="students-heading">
                 <div>
-                    <label>Name</label>
-                    <input
-                        type="text"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Enter student name"
-                    />
+                    <p className="eyebrow">MANAGEMENT</p>
+                    <h1>Students</h1>
+                    <p className="dashboard-subtitle">
+                        Manage student records, departments, and academic years.
+                    </p>
                 </div>
 
-                <div>
-                    <label>Age</label>
-                    <input
-                        type="number"
-                        value={age}
-                        onChange={(e) => setAge(e.target.value)}
-                        placeholder="Enter age"
-                    />
-                </div>
-
-                <div>
-                    <label>Department</label>
-                    <input
-                        type="text"
-                        value={department}
-                        onChange={(e) => setDepartment(e.target.value)}
-                        placeholder="Enter department"
-                    />
-                </div>
-
-                <div>
-                    <label>Year</label>
-                    <input
-                        type="number"
-                        value={year}
-                        onChange={(e) => setYear(e.target.value)}
-                        placeholder="Enter year"
-                    />
-                </div>
-
-                <button type="submit" disabled={creating}>
-                    {creating ? "Adding..." : "Add Student"}
+                <button
+                    className="student-primary-button"
+                    onClick={() => {
+                        setEditingStudent(null);
+                        setShowForm((current) => !current);
+                        setMessage("");
+                    }}
+                >
+                    <span>＋</span> Add Student
                 </button>
-            </form>
+            </div>
 
-            {editingStudent && (
-                <div>
-                    <h2>Edit Student</h2>
+            <div className="student-summary-grid">
+                <div className="student-summary-card">
+                    <div className="student-summary-icon">♙</div>
+                    <div>
+                        <p>Total Students</p>
+                        <h2>{students.length}</h2>
+                    </div>
+                </div>
 
-                    <input
-                        type="text"
-                        value={editingStudent.name}
-                        onChange={(e) =>
-                            setEditingStudent({
-                                ...editingStudent,
-                                name: e.target.value
-                            })
-                        }
-                        placeholder="Student name"
-                    />
+                <div className="student-summary-card">
+                    <div className="student-summary-icon purple">⌕</div>
+                    <div>
+                        <p>Search Results</p>
+                        <h2>{filteredStudents.length}</h2>
+                    </div>
+                </div>
 
-                    <input
-                        type="number"
-                        value={editingStudent.age}
-                        onChange={(e) =>
-                            setEditingStudent({
-                                ...editingStudent,
-                                age: e.target.value
-                            })
-                        }
-                        placeholder="Age"
-                    />
+                <div className="student-summary-card">
+                    <div className="student-summary-icon green">✓</div>
+                    <div>
+                        <p>Record Status</p>
+                        <h2>{loading ? "Loading" : "Available"}</h2>
+                    </div>
+                </div>
+            </div>
 
-                    <input
-                        type="text"
-                        value={editingStudent.department}
-                        onChange={(e) =>
-                            setEditingStudent({
-                                ...editingStudent,
-                                department: e.target.value
-                            })
-                        }
-                        placeholder="Department"
-                    />
-
-                    <input
-                        type="number"
-                        value={editingStudent.year}
-                        onChange={(e) =>
-                            setEditingStudent({
-                                ...editingStudent,
-                                year: e.target.value
-                            })
-                        }
-                        placeholder="Year"
-                    />
-
+            {message && (
+                <div
+                    className={`student-message ${
+                        message.toLowerCase().includes("success")
+                            ? "student-message-success"
+                            : "student-message-error"
+                    }`}
+                    role="status"
+                >
+                    <span>
+                        {message.toLowerCase().includes("success") ? "✓" : "!"}
+                    </span>
+                    {message}
                     <button
                         type="button"
-                        onClick={handleUpdateStudent}
-                        disabled={updating}
+                        onClick={() => setMessage("")}
+                        aria-label="Dismiss message"
                     >
-                        {updating ? "Saving..." : "Save Changes"}
-                    </button>
-                    <button type="button" onClick={() => setEditingStudent(null)}>
-                        Cancel
+                        ×
                     </button>
                 </div>
             )}
 
-            {loading && <p>Loading students...</p>}
-
-            {!loading && students.length === 0 && <p>No students found.</p>}
-
-            {!loading && students.length > 0 && filteredStudents.length === 0 && (
-                <p>No students match your search.</p>
-            )}
-
-            {!loading &&
-                filteredStudents.length > 0 &&
-                filteredStudents
-                    .slice((currentPage - 1) * studentsPerPage, currentPage * studentsPerPage)
-                    .map((student) => (
-                        <div key={student._id}>
-                            <h3>{student.name}</h3>
-
-                            <p>Age: {student.age}</p>
-
-                            <p>Department: {student.department}</p>
-
-                            <p>Year: {student.year}</p>
-
-                            <button onClick={() => setEditingStudent(student)}>Edit</button>
-
-                            <button onClick={() => handleDeleteStudent(student._id)}>Delete</button>
-
-                            <hr />
+            {showForm && (
+                <section className="student-panel student-form-panel">
+                    <div className="student-panel-heading">
+                        <div>
+                            <h2>Add New Student</h2>
+                            <p>Enter the student's information below.</p>
                         </div>
-                    ))}
+                        <button
+                            className="student-close-button"
+                            type="button"
+                            onClick={() => setShowForm(false)}
+                        >
+                            ×
+                        </button>
+                    </div>
 
-            {!loading && filteredStudents.length > studentsPerPage && (
-                <div>
-                    <button
-                        onClick={() => setCurrentPage((prev) => prev - 1)}
-                        disabled={currentPage === 1}
-                    >
-                        Previous
-                    </button>
+                    <form onSubmit={handleCreateStudent} className="student-form-grid">
+                        <div className="student-field">
+                            <label htmlFor="new-name">Full name</label>
+                            <input
+                                id="new-name"
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                placeholder="Enter student name"
+                                required
+                            />
+                        </div>
 
-                    <span>
-                        {" "}Page {currentPage} of {Math.ceil(filteredStudents.length / studentsPerPage)}{" "}
-                    </span>
+                        <div className="student-field">
+                            <label htmlFor="new-age">Age</label>
+                            <input
+                                id="new-age"
+                                type="number"
+                                min="15"
+                                max="100"
+                                value={age}
+                                onChange={(e) => setAge(e.target.value)}
+                                placeholder="15–100"
+                                required
+                            />
+                        </div>
 
-                    <button
-                        onClick={() => setCurrentPage((prev) => prev + 1)}
-                        disabled={
-                            currentPage === Math.ceil(filteredStudents.length / studentsPerPage)
-                        }
-                    >
-                        Next
-                    </button>
-                </div>
+                        <div className="student-field">
+                            <label htmlFor="new-department">Department</label>
+                            <input
+                                id="new-department"
+                                value={department}
+                                onChange={(e) => setDepartment(e.target.value)}
+                                placeholder="e.g. Computer Science"
+                                required
+                            />
+                        </div>
+
+                        <div className="student-field">
+                            <label htmlFor="new-year">Academic year</label>
+                            <select
+                                id="new-year"
+                                value={year}
+                                onChange={(e) => setYear(e.target.value)}
+                                required
+                            >
+                                <option value="">Select year</option>
+                                {[1, 2, 3, 4, 5, 6].map((item) => (
+                                    <option key={item} value={item}>
+                                        Year {item}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="student-form-actions">
+                            <button
+                                type="button"
+                                className="student-secondary-button"
+                                onClick={() => setShowForm(false)}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                className="student-primary-button"
+                                disabled={creating}
+                            >
+                                {creating ? "Adding..." : "Save Student"}
+                            </button>
+                        </div>
+                    </form>
+                </section>
             )}
+
+            {editingStudent && (
+                <section className="student-panel student-form-panel">
+                    <div className="student-panel-heading">
+                        <div>
+                            <h2>Edit Student</h2>
+                            <p>Update the selected student's details.</p>
+                        </div>
+                        <button
+                            className="student-close-button"
+                            type="button"
+                            onClick={() => setEditingStudent(null)}
+                        >
+                            ×
+                        </button>
+                    </div>
+
+                    <form
+                        className="student-form-grid"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            handleUpdateStudent();
+                        }}
+                    >
+                        <div className="student-field">
+                            <label htmlFor="edit-name">Full name</label>
+                            <input
+                                id="edit-name"
+                                value={editingStudent.name}
+                                onChange={(e) =>
+                                    setEditingStudent({
+                                        ...editingStudent,
+                                        name: e.target.value
+                                    })
+                                }
+                                required
+                            />
+                        </div>
+
+                        <div className="student-field">
+                            <label htmlFor="edit-age">Age</label>
+                            <input
+                                id="edit-age"
+                                type="number"
+                                min="15"
+                                max="100"
+                                value={editingStudent.age}
+                                onChange={(e) =>
+                                    setEditingStudent({
+                                        ...editingStudent,
+                                        age: e.target.value
+                                    })
+                                }
+                                required
+                            />
+                        </div>
+
+                        <div className="student-field">
+                            <label htmlFor="edit-department">Department</label>
+                            <input
+                                id="edit-department"
+                                value={editingStudent.department}
+                                onChange={(e) =>
+                                    setEditingStudent({
+                                        ...editingStudent,
+                                        department: e.target.value
+                                    })
+                                }
+                                required
+                            />
+                        </div>
+
+                        <div className="student-field">
+                            <label htmlFor="edit-year">Academic year</label>
+                            <select
+                                id="edit-year"
+                                value={editingStudent.year}
+                                onChange={(e) =>
+                                    setEditingStudent({
+                                        ...editingStudent,
+                                        year: e.target.value
+                                    })
+                                }
+                                required
+                            >
+                                {[1, 2, 3, 4, 5, 6].map((item) => (
+                                    <option key={item} value={item}>
+                                        Year {item}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="student-form-actions">
+                            <button
+                                type="button"
+                                className="student-secondary-button"
+                                onClick={() => setEditingStudent(null)}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                className="student-primary-button"
+                                disabled={updating}
+                            >
+                                {updating ? "Saving..." : "Save Changes"}
+                            </button>
+                        </div>
+                    </form>
+                </section>
+            )}
+
+            <section className="student-panel">
+                <div className="student-panel-heading student-list-heading">
+                    <div>
+                        <h2>Student Directory</h2>
+                        <p>
+                            {filteredStudents.length}{" "}
+                            {filteredStudents.length === 1 ? "record" : "records"} found
+                        </p>
+                    </div>
+
+                    <div className="student-toolbar">
+                        <div className="student-search">
+                            <span>⌕</span>
+                            <input
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Search students..."
+                                aria-label="Search by name or department"
+                            />
+                            {search && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearch("")}
+                                    aria-label="Clear search"
+                                >
+                                    ×
+                                </button>
+                            )}
+                        </div>
+
+                        <select
+                            className="student-sort"
+                            value={sortOrder}
+                            onChange={(e) => setSortOrder(e.target.value)}
+                            aria-label="Sort students by name"
+                        >
+                            <option value="asc">Name: A–Z</option>
+                            <option value="desc">Name: Z–A</option>
+                        </select>
+                    </div>
+                </div>
+
+                {loading ? (
+                    <div className="student-empty-state">
+                        <div className="student-loading-spinner"></div>
+                        <p>Loading student records...</p>
+                    </div>
+                ) : filteredStudents.length === 0 ? (
+                    <div className="student-empty-state">
+                        <div className="student-empty-icon">♙</div>
+                        <h3>
+                            {students.length === 0
+                                ? "No students yet"
+                                : "No matching students"}
+                        </h3>
+                        <p>
+                            {students.length === 0
+                                ? "Add your first student to get started."
+                                : "Try another name or department."}
+                        </p>
+                    </div>
+                ) : (
+                    <>
+                        <div className="student-table-wrapper">
+                            <table className="student-table">
+                                <thead>
+                                    <tr>
+                                        <th>STUDENT</th>
+                                        <th>AGE</th>
+                                        <th>DEPARTMENT</th>
+                                        <th>YEAR</th>
+                                        <th>ACTIONS</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+                                    {visibleStudents.map((student) => (
+                                        <tr key={student._id}>
+                                            <td>
+                                                <div className="student-identity">
+                                                    <div className="student-avatar">
+                                                        {String(student.name || "?")
+                                                            .trim()
+                                                            .charAt(0)
+                                                            .toUpperCase()}
+                                                    </div>
+                                                    <strong>{student.name}</strong>
+                                                </div>
+                                            </td>
+                                            <td>{student.age}</td>
+                                            <td>
+                                                <span className="department-badge">
+                                                    {student.department}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span className="year-badge">
+                                                    Year {student.year}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div className="student-row-actions">
+                                                    <button
+                                                        type="button"
+                                                        className="student-edit-button"
+                                                        onClick={() => {
+                                                            setShowForm(false);
+                                                            setEditingStudent({
+                                                                ...student,
+                                                                year: String(student.year)
+                                                            });
+                                                            setMessage("");
+                                                        }}
+                                                    >
+                                                        Edit
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="student-delete-button"
+                                                        onClick={() =>
+                                                            handleDeleteStudent(student._id)
+                                                        }
+                                                    >
+                                                        Delete
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div className="student-pagination">
+                            <p>
+                                Showing{" "}
+                                {(currentPage - 1) * studentsPerPage + 1}–
+                                {Math.min(
+                                    currentPage * studentsPerPage,
+                                    filteredStudents.length
+                                )}{" "}
+                                of {filteredStudents.length} students
+                            </p>
+
+                            <div className="pagination-controls">
+                                <button
+                                    type="button"
+                                    className="student-page-button"
+                                    onClick={() =>
+                                        setCurrentPage((page) => Math.max(1, page - 1))
+                                    }
+                                    disabled={currentPage === 1}
+                                >
+                                    ← Previous
+                                </button>
+
+                                <span>
+                                    Page {currentPage} of{" "}
+                                    {Math.ceil(filteredStudents.length / studentsPerPage)}
+                                </span>
+
+                                <button
+                                    type="button"
+                                    className="student-page-button"
+                                    onClick={() =>
+                                        setCurrentPage((page) =>
+                                            Math.min(totalPages, page + 1)
+                                        )
+                                    }
+                                    disabled={currentPage >= totalPages}
+                                >
+                                    Next →
+                                </button>
+                            </div>
+                        </div>
+                    </>
+                )}
+            </section>
         </div>
     );
 }

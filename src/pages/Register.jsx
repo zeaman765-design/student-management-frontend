@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -9,7 +10,6 @@ function Register() {
 
     const handleRegister = async (e) => {
         e.preventDefault();
-
         setMessage("Creating account...");
 
         try {
@@ -36,58 +36,141 @@ function Register() {
             }
 
             setMessage("Registration successful!");
-
         } catch (error) {
             setMessage("Could not connect to the server");
         }
     };
 
     return (
-        <div>
-            <h1>Register</h1>
-
-            <form onSubmit={handleRegister}>
-
-                <div>
-                    <label>Name</label>
-                    <input
-                        type="text"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Enter your name"
-                    />
+        <div className="auth-page">
+            <div className="auth-showcase">
+                <div className="auth-brand">
+                    <div className="auth-brand-icon">S</div>
+                    <span>StudentHub</span>
                 </div>
 
-                <div>
-                    <label>Email</label>
-                    <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="Enter your email"
-                    />
+                <div className="auth-showcase-content">
+                    <span className="auth-tag">YOUR CAMPUS WORKSPACE</span>
+                    <h1>Start your journey with StudentHub.</h1>
+                    <p>
+                        Create your account to access your personal
+                        workspace and keep your information organized.
+                    </p>
+
+                    <div className="auth-feature">
+                        <span>✓</span>
+                        <div>
+                            <strong>Quick account setup</strong>
+                            <p>Register with your name, email, and password.</p>
+                        </div>
+                    </div>
+
+                    <div className="auth-feature">
+                        <span>✓</span>
+                        <div>
+                            <strong>Your own workspace</strong>
+                            <p>Access features according to your account role.</p>
+                        </div>
+                    </div>
                 </div>
 
-                <div>
-                    <label>Password</label>
-                    <input
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Enter your password"
-                    />
+                <p className="auth-copyright">
+                    © StudentHub · Student Management System
+                </p>
+            </div>
+
+            <div className="auth-form-side">
+                <div className="auth-card">
+                    <div className="auth-mobile-brand">
+                        <div className="auth-brand-icon">S</div>
+                        <span>StudentHub</span>
+                    </div>
+
+                    <div className="auth-heading">
+                        <span className="auth-small-label">GET STARTED</span>
+                        <h2>Create your account</h2>
+                        <p>
+                            Fill in your details below to join StudentHub.
+                        </p>
+                    </div>
+
+                    <form onSubmit={handleRegister} className="auth-form">
+                        <div className="auth-field">
+                            <label htmlFor="register-name">Full name</label>
+                            <input
+                                id="register-name"
+                                type="text"
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                placeholder="Enter your full name"
+                                autoComplete="name"
+                                required
+                            />
+                        </div>
+
+                        <div className="auth-field">
+                            <label htmlFor="register-email">Email address</label>
+                            <input
+                                id="register-email"
+                                type="email"
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                placeholder="you@example.com"
+                                autoComplete="email"
+                                required
+                            />
+                        </div>
+
+                        <div className="auth-field">
+                            <label htmlFor="register-password">Password</label>
+                            <input
+                                id="register-password"
+                                type="password"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                placeholder="Create a password"
+                                autoComplete="new-password"
+                                required
+                            />
+                        </div>
+
+                        {message && (
+                            <div
+                                className={`auth-message ${
+                                    message === "Creating account..."
+                                        ? "auth-message-loading"
+                                        : message === "Registration successful!"
+                                        ? "auth-message-success"
+                                        : "auth-message-error"
+                                }`}
+                                role="status"
+                            >
+                                {message}
+                            </div>
+                        )}
+
+                        <button
+                            type="submit"
+                            className="auth-submit"
+                            disabled={message === "Creating account..."}
+                        >
+                            {message === "Creating account..."
+                                ? "Creating account..."
+                                : "Create account"}
+                            <span>→</span>
+                        </button>
+                    </form>
+
+                    <div className="auth-divider">
+                        <span>ALREADY A MEMBER?</span>
+                    </div>
+
+                    <p className="auth-switch">
+                        Already have an account?{" "}
+                        <Link to="/login">Sign in</Link>
+                    </p>
                 </div>
-
-                <button type="submit">
-                    Register
-                </button>
-
-            </form>
-
-            <p>
-    Already have an account?{" "}
-    <Link to="/login">Login</Link>
-</p>
+            </div>
         </div>
     );
 }

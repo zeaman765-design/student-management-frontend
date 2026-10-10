@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import MainLayout from "./layouts/MainLayout";
 import Profile from "./pages/Profile";
 import Students from "./pages/Students";
 import Login from "./pages/Login";
@@ -19,27 +20,33 @@ function AppRoutes() {
                 <Route
                     path="/dashboard"
                     element={
-                        <ProtectedRoute>
-                            <Dashboard />
-                        </ProtectedRoute>
-                    }
+    <ProtectedRoute>
+        <MainLayout>
+            <Dashboard />
+        </MainLayout>
+    </ProtectedRoute>
+}
                 />
 
                 <Route
                     path="/profile"
                     element={
-                        <ProtectedRoute>
-                            <Profile />
-                        </ProtectedRoute>
-                    }
+    <ProtectedRoute>
+        <MainLayout>
+            <Profile />
+        </MainLayout>
+    </ProtectedRoute>
+}
                 />
 <Route
     path="/students"
-    element={
-        <AdminRoute>
+   element={
+    <AdminRoute>
+        <MainLayout>
             <Students />
-        </AdminRoute>
-    }
+        </MainLayout>
+    </AdminRoute>
+}
 />
             </Routes>
         </BrowserRouter>
