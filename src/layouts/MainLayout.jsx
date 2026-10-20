@@ -1,23 +1,15 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import { apiRequest } from "../api/client";
-import { CONTROL_PERMISSIONS, PAGE_PERMISSIONS, hasPermission } from "../auth/permissions";
+import { PAGE_PERMISSIONS, canAccessPage, deriveLayoutUserRoleLabel } from "../auth/permissions";
 import { permissionSession } from "../auth/permissionStore";
 import { usePermissions } from "../hooks/usePermissions";
 
 function MainLayout({ children }) {
     const navigate = useNavigate();
-    const { permissions } = usePermissions();
+    const { state, permissions } = usePermissions();
 
-    const canView = (permission) => hasPermission(permissions, permission);
-    const isAdministrator = [
-        CONTROL_PERMISSIONS.createStudent,
-        CONTROL_PERMISSIONS.updateStudent,
-        CONTROL_PERMISSIONS.deleteStudent,
-        CONTROL_PERMISSIONS.createAcademicYear,
-        CONTROL_PERMISSIONS.createClass,
-        CONTROL_PERMISSIONS.deleteClass,
-        CONTROL_PERMISSIONS.createSection
-    ].some(canView);
+    const canView = (permission) => canAccessPage({ state, permissions, permission });
+    const userRoleLabel = deriveLayoutUserRoleLabel({ state, permissions });
 
     // Token email is display-only identity; it is never used for authorization.
     const token = localStorage.getItem("token");
@@ -133,7 +125,7 @@ function MainLayout({ children }) {
                     <div className="sidebar-user">
                         <div className="user-avatar">U</div>
                         <div>
-                            <strong>{isAdministrator ? "Administrator" : "Member"}</strong>
+                            <strong>{userRoleLabel}</strong>
                             <p>{userIdentity}</p>
                         </div>
                     </div>

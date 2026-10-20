@@ -11,7 +11,8 @@ export const PAGE_PERMISSIONS = Object.freeze({
     students: "students:read:any",
     academicYears: "academic_years:read",
     classes: "classes:read",
-    sections: "sections:read"
+    sections: "sections:read",
+    users: "users:read"
 });
 
 export const CONTROL_PERMISSIONS = Object.freeze({
@@ -21,7 +22,8 @@ export const CONTROL_PERMISSIONS = Object.freeze({
     createAcademicYear: "academic_years:create",
     createClass: "classes:create",
     deleteClass: "classes:delete",
-    createSection: "sections:create"
+    createSection: "sections:create",
+    deleteUser: "users:delete"
 });
 
 const PERMISSION_KEY_PATTERN = /^[a-z][a-z0-9_]*(?::[a-z0-9_-]+)+$/;
@@ -110,6 +112,15 @@ export function deriveEffectiveAccessLabel({ state, permissions } = {}) {
     }
 
     return "Standard access (no assigned permissions)";
+}
+
+// Neutral display label for layout header/footer. Only returns Administrator
+// when permissions are verified READY and include the canonical system-admin key.
+export function deriveLayoutUserRoleLabel({ state, permissions } = {}) {
+    if (state === PERMISSION_STATES.READY && hasPermission(permissions, SYSTEM_ADMIN_PERMISSION)) {
+        return "Administrator";
+    }
+    return "Member";
 }
 
 // A stored result is only valid for the exact token that produced it. While a

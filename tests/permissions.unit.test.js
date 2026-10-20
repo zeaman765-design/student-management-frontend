@@ -9,6 +9,7 @@ import {
     createPermissionLoader,
     createPermissionSession,
     deriveEffectiveAccessLabel,
+    deriveLayoutUserRoleLabel,
     evaluateRouteAccess,
     hasPermission,
     isValidPermissionKey,
@@ -30,7 +31,8 @@ test("canonical page and control keys match the approved backend matrix", () => 
         students: "students:read:any",
         academicYears: "academic_years:read",
         classes: "classes:read",
-        sections: "sections:read"
+        sections: "sections:read",
+        users: "users:read"
     });
     assert.deepEqual(CONTROL_PERMISSIONS, {
         createStudent: "students:create",
@@ -39,7 +41,8 @@ test("canonical page and control keys match the approved backend matrix", () => 
         createAcademicYear: "academic_years:create",
         createClass: "classes:create",
         deleteClass: "classes:delete",
-        createSection: "sections:create"
+        createSection: "sections:create",
+        deleteUser: "users:delete"
     });
 });
 
@@ -320,4 +323,83 @@ test("deriveEffectiveAccessLabel correctly identifies access states and administ
         state: PERMISSION_STATES.READY,
         permissions: []
     }), "Standard access (no assigned permissions)");
+});
+
+test("deriveLayoutUserRoleLabel displays Administrator only when permissions are verified with SYSTEM_ADMIN_PERMISSION", () => {
+    // Verified admin
+    assert.equal(deriveLayoutUserRoleLabel({
+        state: PERMISSION_STATES.READY,
+        permissions: [SYSTEM_ADMIN_PERMISSION]
+    }), "Administrator");
+
+    assert.equal(deriveLayoutUserRoleLabel({
+        state: PERMISSION_STATES.READY,
+        permissions: ["students:read:any", SYSTEM_ADMIN_PERMISSION]
+    }), "Administrator");
+
+    // Verified non-admin with other control permissions must still be Member
+    assert.equal(deriveLayoutUserRoleLabel({
+        state: PERMISSION_STATES.READY,
+        permissions: [
+            CONTROL_PERMISSIONS.createStudent,
+            CONTROL_PERMISSIONS.updateStudent,
+            CONTROL_PERMISSIONS.deleteStudent,
+            CONTROL_PERMISSIONS.createAcademicYear,
+            CONTROL_PERMISSIONS.createClass,
+            CONTROL_PERMISSIONS.deleteClass,
+            CONTROL_PERMISSIONS.createSection
+        ]
+    }), "Member");
+
+    // Verified empty permissions
+    assert.equal(deriveLayoutUserRoleLabel({
+        state: PERMISSION_STATES.READY,
+        permissions: []
+    }), "Member");
+
+    // Unverified / checking / unavailable / unauthenticated states must return neutral Member rather than guessing
+    assert.equal(deriveLayoutUserRoleLabel({
+        state: PERMISSION_STATES.CHECKING,
+        permissions: [SYSTEM_ADMIN_PERMISSION]
+    }), "Member");
+
+    assert.equal(deriveLayoutUserRoleLabel({
+        state: PERMISSION_STATES.UNAVAILABLE,
+        permissions: [SYSTEM_ADMIN_PERMISSION]
+    }), "Member");
+
+    assert.equal(deriveLayoutUserRoleLabel({
+        state: PERMISSION_STATES.UNAUTHENTICATED,
+        permissions: [SYSTEM_ADMIN_PERMISSION]
+    }), "Member");
+
+    assert.equal(deriveLayoutUserRoleLabel(), "Member");
+});
+
+test("canAccessPage keeps navigation links hidden during checking, unauthenticated, and unavailable states", () => {
+    for (const permission of [PAGE_PERMISSIONS.students, PAGE_PERMISSIONS.users]) {
+        for (const state of [
+            PERMISSION_STATES.CHECKING,
+            PERMISSION_STATES.UNAUTHENTICATED,
+            PERMISSION_STATES.UNAVAILABLE
+        ]) {
+            assert.equal(canAccessPage({
+                state,
+                permissions: [permission],
+                permission
+            }), false);
+        }
+
+        assert.equal(canAccessPage({
+            state: PERMISSION_STATES.READY,
+            permissions: [permission],
+            permission
+        }), true);
+
+        assert.equal(canAccessPage({
+            state: PERMISSION_STATES.READY,
+            permissions: ["other:permission"],
+            permission
+        }), false);
+    }
 });

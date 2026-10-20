@@ -1,25 +1,21 @@
 import { Link, useNavigate } from "react-router-dom";
+import { PAGE_PERMISSIONS, canAccessPage } from "../auth/permissions";
+import { usePermissions } from "../hooks/usePermissions";
 
 function Navbar() {
     const navigate = useNavigate();
+    const { state, permissions } = usePermissions();
 
     const handleLogout = () => {
         localStorage.removeItem("token");
         navigate("/login");
     };
 
-    const token = localStorage.getItem("token");
-
-    let userRole = null;
-
-    if (token) {
-        try {
-            const payload = JSON.parse(atob(token.split(".")[1]));
-            userRole = payload.role;
-        } catch {
-            userRole = null;
-        }
-    }
+    const canViewStudents = canAccessPage({
+        state,
+        permissions,
+        permission: PAGE_PERMISSIONS.students
+    });
 
     return (
         <nav>
@@ -27,7 +23,7 @@ function Navbar() {
 
             <Link to="/profile">Profile</Link>
 
-            {userRole === "admin" && (
+            {canViewStudents && (
                 <Link to="/students">Students</Link>
             )}
 
