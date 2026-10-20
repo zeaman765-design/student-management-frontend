@@ -10,6 +10,7 @@ import AdminRoute from "./adminRoute";
 import AcademicYears from "./pages/AcademicYears";
 import Classes from "./pages/Classes";
 import Sections from "./pages/Sections";
+import Users from "./pages/Users";
 import { PAGE_PERMISSIONS } from "./auth/permissions";
 
 function AppRoutes() {
@@ -80,6 +81,16 @@ function AppRoutes() {
         <AdminRoute permission={PAGE_PERMISSIONS.sections}>
             <MainLayout>
                 <Sections />
+            </MainLayout>
+        </AdminRoute>
+    }
+/>
+<Route
+    path="/users"
+    element={
+        <AdminRoute permission={PAGE_PERMISSIONS.users}>
+            <MainLayout>
+                <Users />
             </MainLayout>
         </AdminRoute>
     }

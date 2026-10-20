@@ -119,6 +119,17 @@ function MainLayout({ children }) {
                             <span>▧</span> Sections
                         </NavLink>
                     )}
+
+                    {canView(PAGE_PERMISSIONS.users) && (
+                        <NavLink
+                            to="/users"
+                            className={({ isActive }) =>
+                                isActive ? "nav-link active" : "nav-link"
+                            }
+                        >
+                            <span>👥</span> Users
+                        </NavLink>
+                    )}
                 </nav>
 
                 <div className="sidebar-bottom">
