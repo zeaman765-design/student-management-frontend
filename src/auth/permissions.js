@@ -84,6 +84,34 @@ export function canAccessPage({ state, permissions, permission } = {}) {
     return state === PERMISSION_STATES.READY && hasPermission(permissions, permission);
 }
 
+// Canonical permission key specific to system-administrator access in the backend matrix.
+export const SYSTEM_ADMIN_PERMISSION = "users:roles:manage";
+
+export function deriveEffectiveAccessLabel({ state, permissions } = {}) {
+    if (state === PERMISSION_STATES.CHECKING) {
+        return "Checking access…";
+    }
+    if (state === PERMISSION_STATES.UNAVAILABLE) {
+        return "Access unavailable";
+    }
+    if (state === PERMISSION_STATES.UNAUTHENTICATED) {
+        return "Not authenticated";
+    }
+    if (state !== PERMISSION_STATES.READY) {
+        return "Access unavailable";
+    }
+
+    if (hasPermission(permissions, SYSTEM_ADMIN_PERMISSION)) {
+        return "Administrator";
+    }
+
+    if (Array.isArray(permissions) && permissions.length > 0) {
+        return "Assigned permissions";
+    }
+
+    return "Standard access (no assigned permissions)";
+}
+
 // A stored result is only valid for the exact token that produced it. While a
 // different token is current, the caller must see CHECKING instead of the
 // previous session's permissions.

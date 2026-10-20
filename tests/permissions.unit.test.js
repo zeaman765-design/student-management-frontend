@@ -4,9 +4,11 @@ import {
     CONTROL_PERMISSIONS,
     PAGE_PERMISSIONS,
     PERMISSION_STATES,
+    SYSTEM_ADMIN_PERMISSION,
     canAccessPage,
     createPermissionLoader,
     createPermissionSession,
+    deriveEffectiveAccessLabel,
     evaluateRouteAccess,
     hasPermission,
     isValidPermissionKey,
@@ -282,4 +284,40 @@ test("the dashboard quick link requires READY students:read:any", () => {
         permissions: ["classes:read"],
         permission
     }), false);
+});
+
+test("deriveEffectiveAccessLabel correctly identifies access states and administrator privileges", () => {
+    assert.equal(deriveEffectiveAccessLabel({ state: PERMISSION_STATES.CHECKING }), "Checking access…");
+    assert.equal(deriveEffectiveAccessLabel({ state: PERMISSION_STATES.UNAVAILABLE }), "Access unavailable");
+    assert.equal(deriveEffectiveAccessLabel({ state: PERMISSION_STATES.UNAUTHENTICATED }), "Not authenticated");
+    assert.equal(deriveEffectiveAccessLabel({ state: "UNKNOWN" }), "Access unavailable");
+    assert.equal(deriveEffectiveAccessLabel(), "Access unavailable");
+
+    // System admin permission present grants Administrator label
+    assert.equal(deriveEffectiveAccessLabel({
+        state: PERMISSION_STATES.READY,
+        permissions: [SYSTEM_ADMIN_PERMISSION]
+    }), "Administrator");
+
+    assert.equal(deriveEffectiveAccessLabel({
+        state: PERMISSION_STATES.READY,
+        permissions: ["students:read:any", SYSTEM_ADMIN_PERMISSION]
+    }), "Administrator");
+
+    // Non-empty permissions without system admin permission must never be labeled Administrator
+    assert.equal(deriveEffectiveAccessLabel({
+        state: PERMISSION_STATES.READY,
+        permissions: ["students:read:any"]
+    }), "Assigned permissions");
+
+    assert.equal(deriveEffectiveAccessLabel({
+        state: PERMISSION_STATES.READY,
+        permissions: ["classes:read", "sections:read"]
+    }), "Assigned permissions");
+
+    // Empty permissions resolved
+    assert.equal(deriveEffectiveAccessLabel({
+        state: PERMISSION_STATES.READY,
+        permissions: []
+    }), "Standard access (no assigned permissions)");
 });

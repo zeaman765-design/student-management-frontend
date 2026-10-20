@@ -1,11 +1,16 @@
 
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
+import { deriveEffectiveAccessLabel } from "../auth/permissions";
+import { usePermissions } from "../hooks/usePermissions";
 
 function Profile() {
+    const { state: permState, permissions } = usePermissions();
     const [user, setUser] = useState(null);
     const [message, setMessage] = useState("");
     const [loading, setLoading] = useState(true);
+
+    const accessLabel = deriveEffectiveAccessLabel({ state: permState, permissions });
 
     useEffect(() => {
         const getProfile = async () => {
@@ -88,7 +93,7 @@ function Profile() {
                             </span>
                         </div>
                         <div className="profile-role-badge">
-                            {user.role || "User"}
+                            {accessLabel}
                         </div>
                     </section>
 
@@ -126,9 +131,19 @@ function Profile() {
                                 <span className="profile-detail-icon">🛡️</span>
                                 <div>
                                     <span className="profile-detail-label">
-                                        Account Role
+                                        Effective Access
                                     </span>
-                                    <strong>{user.role || "User"}</strong>
+                                    <strong>{accessLabel}</strong>
+                                </div>
+                            </div>
+
+                            <div className="profile-detail">
+                                <span className="profile-detail-icon">🏷️</span>
+                                <div>
+                                    <span className="profile-detail-label">
+                                        Account Label (Legacy)
+                                    </span>
+                                    <strong>{user.role || "user"}</strong>
                                 </div>
                             </div>
 

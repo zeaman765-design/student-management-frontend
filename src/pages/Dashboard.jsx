@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiRequest } from "../api/client";
-import { PAGE_PERMISSIONS, canAccessPage } from "../auth/permissions";
+import { PAGE_PERMISSIONS, canAccessPage, deriveEffectiveAccessLabel } from "../auth/permissions";
 import { usePermissions } from "../hooks/usePermissions";
 
 function Dashboard() {
@@ -100,16 +100,12 @@ function Dashboard() {
 
                 <div className="stat-card">
                     <div className="stat-icon orange">♧</div>
-                    <p className="stat-label">YOUR ROLE</p>
+                    <p className="stat-label">EFFECTIVE ACCESS</p>
                     <h3>
-                        {user
-                            ? user.role === "admin"
-                                ? "Administrator"
-                                : "Standard User"
-                            : "Loading..."}
+                        {deriveEffectiveAccessLabel({ state, permissions })}
                     </h3>
                     <p className="stat-note">
-                        Your access level
+                        Account Label (Legacy): {user?.role || "user"}
                     </p>
                 </div>
             </div>
@@ -137,7 +133,14 @@ function Dashboard() {
                             </div>
 
                             <div className="detail-row">
-                                <span>Account role</span>
+                                <span>Effective access</span>
+                                <strong>
+                                    {deriveEffectiveAccessLabel({ state, permissions })}
+                                </strong>
+                            </div>
+
+                            <div className="detail-row">
+                                <span>Account label (legacy)</span>
                                 <strong className="role-badge">
                                     {user.role}
                                 </strong>
