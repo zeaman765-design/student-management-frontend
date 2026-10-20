@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadUsersPageData } from "../src/pages/usersPageData.js";
+import { deleteUserAccount, loadUsersPageData } from "../src/pages/usersPageData.js";
 import { LIST_LOAD_STATES, deriveListState } from "../src/pages/listLoadState.js";
 import {
+    CONTROL_PERMISSIONS,
     PAGE_PERMISSIONS,
     PERMISSION_STATES,
     evaluateRouteAccess
@@ -11,7 +12,7 @@ import {
 const ok = (data) => ({ response: { ok: true, status: 200 }, data });
 const fail = (status, data = {}) => ({ response: { ok: false, status }, data });
 
-test("loadUsersPageData returns sanitized users on success", async () => {
+test("loadUsersPageData returns sanitized users on success and resolves currentUserId", async () => {
     const rawUsers = [
         {
             _id: "user-1",
@@ -33,14 +34,20 @@ test("loadUsersPageData returns sanitized users on success", async () => {
 
     const result = await loadUsersPageData({
         request: async (path) => {
-            assert.equal(path, "/api/users/admin");
-            return ok({ message: "Users retrieved successfully", users: rawUsers });
+            if (path === "/api/users/admin") {
+                return ok({ message: "Users retrieved successfully", users: rawUsers });
+            }
+            if (path === "/api/users/profile") {
+                return ok({ user: { _id: "user-1", name: "Alice Admin", email: "alice@example.test" } });
+            }
+            throw new Error(`Unexpected path: ${path}`);
         }
     });
 
     assert.equal(result.usersValid, true);
     assert.equal(result.error, "");
     assert.equal(result.users.length, 2);
+    assert.equal(result.currentUserId, "user-1");
 
     // Verify sanitization: only public fields are exposed
     assert.deepEqual(result.users[0], {
@@ -64,20 +71,49 @@ test("loadUsersPageData returns sanitized users on success", async () => {
 
 test("loadUsersPageData handles an empty users list cleanly", async () => {
     const result = await loadUsersPageData({
-        request: async () => ok({ message: "Users retrieved successfully", users: [] })
+        request: async (path) => {
+            if (path === "/api/users/admin") {
+                return ok({ message: "Users retrieved successfully", users: [] });
+            }
+            return ok({ user: { _id: "user-99" } });
+        }
     });
 
     assert.equal(result.usersValid, true);
     assert.deepEqual(result.users, []);
+    assert.equal(result.currentUserId, "user-99");
     assert.equal(result.error, "");
 
     const state = deriveListState({ loading: false, error: result.error, items: result.users });
     assert.equal(state, LIST_LOAD_STATES.EMPTY);
 });
 
+test("loadUsersPageData fails safely to null currentUserId when profile request fails", async () => {
+    const result = await loadUsersPageData({
+        request: async (path) => {
+            if (path === "/api/users/admin") {
+                return ok({ users: [{ _id: "u1", name: "User 1" }] });
+            }
+            if (path === "/api/users/profile") {
+                return fail(500, { message: "Profile unavailable" });
+            }
+            throw new Error(`Unexpected path: ${path}`);
+        }
+    });
+
+    assert.equal(result.usersValid, true);
+    assert.equal(result.currentUserId, null);
+    assert.equal(result.users.length, 1);
+});
+
 test("loadUsersPageData handles failed HTTP responses with backend message", async () => {
     const result = await loadUsersPageData({
-        request: async () => fail(403, { message: "You do not have permission to view users." })
+        request: async (path) => {
+            if (path === "/api/users/admin") {
+                return fail(403, { message: "You do not have permission to view users." });
+            }
+            return ok({ user: { _id: "user-1" } });
+        }
     });
 
     assert.equal(result.usersValid, false);
@@ -90,7 +126,12 @@ test("loadUsersPageData handles failed HTTP responses with backend message", asy
 
 test("loadUsersPageData uses fallback error message when status is non-200 without message", async () => {
     const result = await loadUsersPageData({
-        request: async () => fail(500, {})
+        request: async (path) => {
+            if (path === "/api/users/admin") {
+                return fail(500, {});
+            }
+            return ok({ user: { _id: "user-1" } });
+        }
     });
 
     assert.equal(result.usersValid, false);
@@ -121,7 +162,10 @@ test("loadUsersPageData rejects malformed responses where users is not an array"
         { users: { name: "Single User" } }
     ]) {
         const result = await loadUsersPageData({
-            request: async () => ok(badData)
+            request: async (path) => {
+                if (path === "/api/users/admin") return ok(badData);
+                return ok({ user: { _id: "user-1" } });
+            }
         });
 
         assert.equal(result.usersValid, false);
@@ -138,7 +182,141 @@ test("loadUsersPageData fails closed when request parameter is missing or invali
         const result = await loadUsersPageData({ request: invalidRequest });
         assert.equal(result.usersValid, false);
         assert.deepEqual(result.users, []);
+        assert.equal(result.currentUserId, null);
         assert.equal(result.error, "A valid request function is required.");
+    }
+});
+
+test("deleteUserAccount sends an authenticated DELETE request and returns success on 200", async () => {
+    const calls = [];
+    const result = await deleteUserAccount({
+        request: async (path, options) => {
+            calls.push({ path, options });
+            return ok({ message: "User deleted successfully" });
+        },
+        userId: "target-user-123"
+    });
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].path, "/api/users/target-user-123");
+    assert.equal(calls[0].options?.method, "DELETE");
+    assert.equal(result.ok, true);
+    assert.equal(result.status, 200);
+    assert.equal(result.message, "User deleted successfully");
+});
+
+test("deleteUserAccount returns backend message on 403 self-deletion refusal", async () => {
+    const result = await deleteUserAccount({
+        request: async () => fail(403, { message: "You cannot delete your own account" }),
+        userId: "admin-self"
+    });
+
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 403);
+    assert.equal(result.message, "You cannot delete your own account");
+});
+
+test("deleteUserAccount returns backend message on 404 user not found", async () => {
+    const result = await deleteUserAccount({
+        request: async () => fail(404, { message: "User not found" }),
+        userId: "user-ghost"
+    });
+
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 404);
+    assert.equal(result.message, "User not found");
+});
+
+test("deleteUserAccount returns backend message on 409 last administrator conflict", async () => {
+    const result = await deleteUserAccount({
+        request: async () => fail(409, { message: "Cannot delete the last active system administrator" }),
+        userId: "admin-last"
+    });
+
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 409);
+    assert.equal(result.message, "Cannot delete the last active system administrator");
+});
+
+test("deleteUserAccount returns backend message on 409 concurrent conflict", async () => {
+    const result = await deleteUserAccount({
+        request: async () => fail(409, { message: "The administrator state changed. Retry the request." }),
+        userId: "admin-conflict"
+    });
+
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 409);
+    assert.equal(result.message, "The administrator state changed. Retry the request.");
+});
+
+test("deleteUserAccount handles 503 uncertain transaction outcome safely", async () => {
+    const result = await deleteUserAccount({
+        request: async () => fail(503, {
+            message: "The operation outcome could not be confirmed. Check the record before retrying."
+        }),
+        userId: "user-uncertain"
+    });
+
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 503);
+    assert.equal(result.message, "The operation outcome could not be confirmed. Check the record before retrying.");
+});
+
+test("deleteUserAccount handles network rejections safely", async () => {
+    const result = await deleteUserAccount({
+        request: async () => {
+            throw new TypeError("Failed to fetch");
+        },
+        userId: "user-offline"
+    });
+
+    assert.equal(result.ok, false);
+    assert.equal(result.message, "Could not connect to the server.");
+});
+
+test("deleteUserAccount validates userId and rejects invalid IDs without sending request", async () => {
+    let sent = false;
+    for (const badId of ["", "   ", null, undefined, 123, {}]) {
+        const result = await deleteUserAccount({
+            request: async () => {
+                sent = true;
+                return ok({});
+            },
+            userId: badId
+        });
+
+        assert.equal(sent, false);
+        assert.equal(result.ok, false);
+        assert.equal(result.message, "User ID is required.");
+    }
+});
+
+test("deleteUserAccount fails closed when request parameter is missing or invalid", async () => {
+    for (const badRequest of [null, undefined, "not-a-func", 123]) {
+        const result = await deleteUserAccount({ request: badRequest, userId: "user-1" });
+        assert.equal(result.ok, false);
+        assert.equal(result.message, "A valid request function is required.");
+    }
+});
+
+test("deleteUserAccount never returns ok true on failed or uncertain responses", async () => {
+    for (const errorResponse of [
+        fail(400, { message: "User ID is required" }),
+        fail(401, { message: "Authentication required" }),
+        fail(403, { message: "You cannot delete your own account" }),
+        fail(404, { message: "User not found" }),
+        fail(409, { message: "Cannot delete the last active system administrator" }),
+        fail(500, { message: "Failed to delete user" }),
+        fail(503, { message: "The operation outcome could not be confirmed. Check the record before retrying." })
+    ]) {
+        const result = await deleteUserAccount({
+            request: async () => errorResponse,
+            userId: "user-test"
+        });
+
+        assert.equal(result.ok, false);
+        assert.equal(typeof result.message, "string");
+        assert.ok(result.message.length > 0);
     }
 });
 
@@ -170,8 +348,9 @@ test("deriveListState maps users page states correctly", () => {
     );
 });
 
-test("users page route access control enforces PAGE_PERMISSIONS.users", () => {
+test("users page route and control permissions enforce canonical keys", () => {
     assert.equal(PAGE_PERMISSIONS.users, "users:read");
+    assert.equal(CONTROL_PERMISSIONS.deleteUser, "users:delete");
 
     assert.equal(evaluateRouteAccess({
         state: PERMISSION_STATES.CHECKING,
