@@ -1,0 +1,133 @@
+/* Classes page */
+.classes-page {
+    width: 100%;
+}
+
+.classes-page h1 {
+    margin-bottom: 8px;
+    color: #1e293b;
+}
+
+.classes-page p {
+    color: #64748b;
+    margin-bottom: 24px;
+}
+
+/* Create class form */
+.classes-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: end;
+    padding: 24px;
+    margin-bottom: 28px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.classes-form div {
+    display: flex;
+    flex: 1;
+    min-width: 180px;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.classes-form label {
+    color: #334155;
+    font-weight: 600;
+}
+
+.classes-form input,
+.classes-form select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    font: inherit;
+}
+
+.classes-form input:focus,
+.classes-form select:focus {
+    outline: 2px solid #93c5fd;
+    border-color: #2563eb;
+}
+
+.classes-form button {
+    padding: 12px 18px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: #ffffff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.classes-form button:hover {
+    background: #1d4ed8;
+}
+
+/* Classes table */
+.classes-table-wrapper {
+    overflow-x: auto;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.classes-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.classes-table th,
+.classes-table td {
+    padding: 15px 18px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.classes-table th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 13px;
+    text-transform: uppercase;
+}
+
+.classes-table td {
+    color: #334155;
+}
+
+.classes-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.classes-message {
+    margin: 16px 0;
+    color: #334155;
+}
+
+
+.delete-class-button {
+    background-color: #dc2626;
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: background-color 0.2s ease;
+}
+
+.delete-class-button:hover {
+    background-color: #b91c1c;
+}
+
+.delete-class-button:focus-visible {
+    outline: 2px solid #dc2626;
+    outline-offset: 3px;
+}

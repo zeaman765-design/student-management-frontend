@@ -7,6 +7,10 @@ import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
 import ProtectedRoute from "./ProtectedRoute";
 import AdminRoute from "./adminRoute";
+import AcademicYears from "./pages/AcademicYears";
+import Classes from "./pages/Classes";
+import Sections from "./pages/Sections";
+import { PAGE_PERMISSIONS } from "./auth/permissions";
 
 function AppRoutes() {
     return (
@@ -41,12 +45,44 @@ function AppRoutes() {
 <Route
     path="/students"
    element={
-    <AdminRoute>
+    <AdminRoute permission={PAGE_PERMISSIONS.students}>
         <MainLayout>
             <Students />
         </MainLayout>
     </AdminRoute>
 }
+/>
+
+<Route
+    path="/academic-years"
+    element={
+        <AdminRoute permission={PAGE_PERMISSIONS.academicYears}>
+            <MainLayout>
+                <AcademicYears />
+            </MainLayout>
+        </AdminRoute>
+    }
+/>
+
+<Route
+    path="/classes"
+    element={
+        <AdminRoute permission={PAGE_PERMISSIONS.classes}>
+            <MainLayout>
+                <Classes />
+            </MainLayout>
+        </AdminRoute>
+    }
+/>
+<Route
+    path="/sections"
+    element={
+        <AdminRoute permission={PAGE_PERMISSIONS.sections}>
+            <MainLayout>
+                <Sections />
+            </MainLayout>
+        </AdminRoute>
+    }
 />
             </Routes>
         </BrowserRouter>

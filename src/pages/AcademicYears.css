@@ -1,0 +1,164 @@
+
+.academic-years-page {
+    padding: 24px;
+    color: #1e293b;
+}
+
+.academic-years-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 28px;
+}
+
+.academic-years-heading h1 {
+    margin: 6px 0;
+    font-size: 28px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.academic-years-heading p {
+    margin: 4px 0;
+    color: #64748b;
+}
+
+.academic-years-heading p:first-child {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: #2563eb;
+}
+
+.academic-years-page form {
+    max-width: 680px;
+    margin-bottom: 32px;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+
+.academic-years-page form h2 {
+    margin: 0 0 20px;
+    font-size: 19px;
+    color: #0f172a;
+}
+
+.academic-years-page form > label {
+    display: block;
+    margin: 16px 0 7px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+}
+
+.academic-years-page form input:not([type="checkbox"]) {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #0f172a;
+    font: inherit;
+}
+
+.academic-years-page form input:focus {
+    outline: 2px solid #bfdbfe;
+    border-color: #2563eb;
+}
+
+.academic-years-page form label:has(input[type="checkbox"]) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 18px 0;
+}
+
+.academic-years-page form button {
+    padding: 11px 18px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.academic-years-page form button:hover {
+    background: #1d4ed8;
+}
+
+.academic-years-page form button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+
+
+/* Academic years table section */
+.academic-years-page > div:last-child {
+    margin-top: 24px;
+}
+
+.academic-years-page table {
+    width: 100%;
+    margin-top: 16px;
+    border-collapse: collapse;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.academic-years-page th,
+.academic-years-page td {
+    padding: 15px 18px;
+    text-align: left;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.academic-years-page th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.academic-years-page td {
+    color: #334155;
+    font-size: 14px;
+}
+
+.academic-years-page tbody tr:hover {
+    background: #f8fafc;
+}
+
+.academic-years-page tbody tr:last-child td {
+    border-bottom: none;
+}
+
+@media (max-width: 700px) {
+    .academic-years-page {
+        padding: 16px;
+    }
+
+    .academic-years-page form {
+        padding: 18px;
+    }
+
+    .academic-years-page table {
+        font-size: 12px;
+    }
+
+    .academic-years-page th,
+    .academic-years-page td {
+        padding: 10px 8px;
+    }
+}

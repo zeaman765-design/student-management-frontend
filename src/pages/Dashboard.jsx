@@ -1,37 +1,38 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { apiRequest } from "../api/client";
+import { PAGE_PERMISSIONS, canAccessPage } from "../auth/permissions";
+import { usePermissions } from "../hooks/usePermissions";
 
 function Dashboard() {
     const navigate = useNavigate();
+    const { state, permissions } = usePermissions();
+    const canManageStudents = canAccessPage({
+        state,
+        permissions,
+        permission: PAGE_PERMISSIONS.students
+    });
 
     const [user, setUser] = useState(null);
     const [message, setMessage] = useState("");
 
     useEffect(() => {
         const getProfile = async () => {
-            const token = localStorage.getItem("token");
-
             try {
-                const response = await fetch(
-                    "http://localhost:3000/api/users/profile",
-                    {
-                        headers: {
-                            Authorization: `Bearer ${token}`
-                        }
-                    }
-                );
-
-                const data = await response.json();
+                const { response, data } = await apiRequest("/api/users/profile", {
+                    authenticated: true
+                });
 
                 if (!response.ok) {
-                    localStorage.removeItem("token");
-                    navigate("/login");
+                    if (response.status !== 401) {
+                        setMessage(data.message || "Unable to load your profile.");
+                    }
                     return;
                 }
 
                 setUser(data.user);
-            } catch (error) {
+            } catch {
                 setMessage("Could not connect to the server");
             }
         };
@@ -177,7 +178,7 @@ function Dashboard() {
                         <span className="quick-arrow">→</span>
                     </button>
 
-                    {user && user.role === "admin" && (
+                    {canManageStudents && (
                         <button
                             className="quick-link"
                             onClick={() => navigate("/students")}

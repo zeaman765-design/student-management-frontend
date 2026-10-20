@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { apiRequest } from "../api/client";
 
 function Register() {
     const [name, setName] = useState("");
@@ -13,22 +14,14 @@ function Register() {
         setMessage("Creating account...");
 
         try {
-            const response = await fetch(
-                "http://localhost:3000/api/auth/register",
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        name,
-                        email,
-                        password
-                    })
+            const { response, data } = await apiRequest("/api/auth/register", {
+                method: "POST",
+                body: {
+                    name,
+                    email,
+                    password
                 }
-            );
-
-            const data = await response.json();
+            });
 
             if (!response.ok) {
                 setMessage(data.message);
@@ -36,7 +29,7 @@ function Register() {
             }
 
             setMessage("Registration successful!");
-        } catch (error) {
+        } catch {
             setMessage("Could not connect to the server");
         }
     };

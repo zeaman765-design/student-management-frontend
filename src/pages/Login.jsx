@@ -1,6 +1,8 @@
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { apiRequest } from "../api/client";
+import { permissionSession } from "../auth/permissionStore";
 
 function Login() {
     const navigate = useNavigate();
@@ -14,28 +16,20 @@ function Login() {
         setMessage("Logging in...");
 
         try {
-            const response = await fetch(
-                "http://localhost:3000/api/auth/login",
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({ email, password })
-                }
-            );
-
-            const data = await response.json();
+            const { response, data } = await apiRequest("/api/auth/login", {
+                method: "POST",
+                body: { email, password }
+            });
 
             if (!response.ok) {
                 setMessage(data.message);
                 return;
             }
 
-            localStorage.setItem("token", data.token);
+            permissionSession.completeLogin(data.token);
             setMessage("Login successful!");
             navigate("/dashboard");
-        } catch (error) {
+        } catch {
             setMessage("Could not connect to the server");
         }
     };

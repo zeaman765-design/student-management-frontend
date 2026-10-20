@@ -1,0 +1,111 @@
+/* Sections page */
+.sections-page {
+    width: 100%;
+}
+
+.sections-page h1 {
+    margin-bottom: 8px;
+    color: #1e293b;
+}
+
+.sections-page p {
+    color: #64748b;
+    margin-bottom: 24px;
+}
+
+/* Create section form */
+.sections-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: end;
+    padding: 24px;
+    margin-bottom: 28px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.sections-form div {
+    display: flex;
+    flex: 1;
+    min-width: 180px;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sections-form label {
+    color: #334155;
+    font-weight: 600;
+}
+
+.sections-form input,
+.sections-form select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    font: inherit;
+}
+
+.sections-form input:focus,
+.sections-form select:focus {
+    outline: 2px solid #93c5fd;
+    border-color: #2563eb;
+}
+
+.sections-form button {
+    padding: 12px 18px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: #ffffff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sections-form button:hover {
+    background: #1d4ed8;
+}
+
+/* Sections table */
+.sections-table-wrapper {
+    overflow-x: auto;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.sections-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.sections-table th,
+.sections-table td {
+    padding: 15px 18px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.sections-table th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 13px;
+    text-transform: uppercase;
+}
+
+.sections-table td {
+    color: #334155;
+}
+
+.sections-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.sections-message {
+    margin: 16px 0;
+    color: #334155;
+}

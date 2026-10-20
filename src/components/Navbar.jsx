@@ -16,7 +16,7 @@ function Navbar() {
         try {
             const payload = JSON.parse(atob(token.split(".")[1]));
             userRole = payload.role;
-        } catch (error) {
+        } catch {
             userRole = null;
         }
     }

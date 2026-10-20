@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { apiRequest } from "../api/client";
 
 function Profile() {
     const [user, setUser] = useState(null);
@@ -17,16 +18,9 @@ function Profile() {
             }
 
             try {
-                const response = await fetch(
-                    "http://localhost:3000/api/users/profile",
-                    {
-                        headers: {
-                            Authorization: `Bearer ${token}`,
-                        },
-                    }
-                );
-
-                const data = await response.json();
+                const { response, data } = await apiRequest("/api/users/profile", {
+                    authenticated: true
+                });
 
                 if (!response.ok) {
                     setMessage(data.message || "Unable to load your profile.");
@@ -34,7 +28,7 @@ function Profile() {
                 }
 
                 setUser(data.user);
-            } catch (error) {
+            } catch {
                 setMessage("Could not connect to the server.");
             } finally {
                 setLoading(false);
