@@ -4,6 +4,7 @@ import { apiRequest } from "../api/client";
 import { CONTROL_PERMISSIONS, hasPermission } from "../auth/permissions";
 import { usePermissions } from "../hooks/usePermissions";
 import { LIST_LOAD_STATES, deriveListState } from "./listLoadState";
+import { deleteAcademicYear } from "./academicYearsPageData";
 import "./AcademicYears.css";
 
 function AcademicYears() {
@@ -16,10 +17,12 @@ function AcademicYears() {
     const [endDate, setEndDate] = useState("");
     const [isCurrent, setIsCurrent] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [deletingId, setDeletingId] = useState(null);
 
     const { permissions } = usePermissions();
     const loadState = deriveListState({ loading, error: loadError, items: academicYears });
     const canCreateAcademicYear = hasPermission(permissions, CONTROL_PERMISSIONS.createAcademicYear);
+    const canDeleteAcademicYear = hasPermission(permissions, CONTROL_PERMISSIONS.deleteAcademicYear);
 
 const handleCreateAcademicYear = async (event) => {
     event.preventDefault();
@@ -27,13 +30,6 @@ const handleCreateAcademicYear = async (event) => {
 
     if (startDate >= endDate) {
         setMessage("End date must be after start date.");
-        return;
-    }
-
-    const token = localStorage.getItem("token");
-
-    if (!token) {
-        setMessage("Please log in again.");
         return;
     }
 
@@ -79,6 +75,39 @@ const handleCreateAcademicYear = async (event) => {
     }
 };
 
+
+    const handleDeleteAcademicYear = async (year) => {
+        if (year.isCurrent) {
+            setMessage("The current academic year cannot be deleted. Select a replacement first.");
+            return;
+        }
+
+        const confirmed = window.confirm(
+            `Are you sure you want to delete "${year.name}"? This action cannot be undone.`
+        );
+
+        if (!confirmed) return;
+
+        if (deletingId !== null) return;
+
+        setDeletingId(year._id);
+        setMessage("");
+
+        const result = await deleteAcademicYear({
+            request: (path, options) => apiRequest(path, { ...options, authenticated: true }),
+            yearId: year._id
+        });
+
+        setDeletingId(null);
+
+        if (result.ok) {
+            setAcademicYears((previous) =>
+                previous.filter((y) => y._id !== year._id)
+            );
+        }
+
+        setMessage(result.message);
+    };
 
     useEffect(() => {
         const getAcademicYears = async () => {
@@ -199,6 +228,7 @@ const handleCreateAcademicYear = async (event) => {
                                 <th>Start Date</th>
                                 <th>End Date</th>
                                 <th>Status</th>
+                                {canDeleteAcademicYear && <th>Actions</th>}
                             </tr>
                         </thead>
 
@@ -215,6 +245,23 @@ const handleCreateAcademicYear = async (event) => {
                                     <td>
                                         {year.isCurrent ? "Current" : "Previous"}
                                     </td>
+                                    {canDeleteAcademicYear && (
+                                        <td>
+                                            {year.isCurrent ? (
+                                                <span className="academic-year-current-label">Current year</span>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    className="delete-academic-year-button"
+                                                    onClick={() => handleDeleteAcademicYear(year)}
+                                                    disabled={deletingId !== null}
+                                                    aria-label={`Delete ${year.name}`}
+                                                >
+                                                    {deletingId === year._id ? "Deleting…" : "Delete"}
+                                                </button>
+                                            )}
+                                        </td>
+                                    )}
                                 </tr>
                             ))}
                         </tbody>

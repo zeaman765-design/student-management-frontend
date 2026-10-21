@@ -39,6 +39,7 @@ test("canonical page and control keys match the approved backend matrix", () => 
         updateStudent: "students:update",
         deleteStudent: "students:delete",
         createAcademicYear: "academic_years:create",
+        deleteAcademicYear: "academic_years:delete",
         createClass: "classes:create",
         deleteClass: "classes:delete",
         createSection: "sections:create",
