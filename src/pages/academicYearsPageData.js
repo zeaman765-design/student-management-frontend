@@ -74,3 +74,123 @@ export async function deleteAcademicYear({ request, yearId } = {}) {
         message: result.data?.message || "Academic year deleted successfully."
     };
 }
+
+/**
+ * Update an existing academic year by ID.
+ *
+ * Parameters:
+ *   request: injected authenticated request function
+ *   yearId: ID of the academic year to update
+ *   data: { name, startDate, endDate, isCurrent }
+ *
+ * Returns:
+ *   { ok: true,  status, data, message }   — server confirmed update
+ *   { ok: false, status?, message }        — validation error, conflict, server error, or network failure
+ */
+export async function updateAcademicYear({ request, yearId, data } = {}) {
+    if (typeof request !== "function") {
+        return {
+            ok: false,
+            message: "A valid request function is required."
+        };
+    }
+
+    if (!yearId || typeof yearId !== "string" || !yearId.trim()) {
+        return {
+            ok: false,
+            message: "Academic year ID is required."
+        };
+    }
+
+    if (!data || typeof data !== "object") {
+        return {
+            ok: false,
+            message: "Update data is required."
+        };
+    }
+
+    const { name, startDate, endDate, isCurrent } = data;
+
+    if (name !== undefined) {
+        if (typeof name !== "string" || !name.trim()) {
+            return {
+                ok: false,
+                message: "Academic year name is required."
+            };
+        }
+    }
+
+    if (startDate !== undefined && endDate !== undefined) {
+        if (startDate >= endDate) {
+            return {
+                ok: false,
+                message: "End date must be after start date."
+            };
+        }
+    }
+
+    if (isCurrent !== undefined && typeof isCurrent !== "boolean") {
+        return {
+            ok: false,
+            message: "isCurrent must be true or false."
+        };
+    }
+
+    const body = {};
+    if (name !== undefined) body.name = name.trim();
+    if (startDate !== undefined) body.startDate = startDate;
+    if (endDate !== undefined) body.endDate = endDate;
+    if (isCurrent !== undefined) body.isCurrent = isCurrent;
+
+    if (Object.keys(body).length === 0) {
+        return {
+            ok: false,
+            message: "At least one field to update is required."
+        };
+    }
+
+    const trimmedId = yearId.trim();
+
+    let result;
+    try {
+        result = await request(`/api/academic-years/${encodeURIComponent(trimmedId)}`, {
+            method: "PUT",
+            body
+        });
+    } catch {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result || !result.response) {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result.response.ok) {
+        const message = result.data?.message;
+        if (result.response.status === 503) {
+            return {
+                ok: false,
+                status: 503,
+                message: message || "The server is temporarily unavailable. Please try again later."
+            };
+        }
+        return {
+            ok: false,
+            status: result.response.status,
+            message: message || "Failed to update academic year."
+        };
+    }
+
+    return {
+        ok: true,
+        status: result.response.status,
+        data: result.data,
+        message: (typeof result.data?.message === "string" ? result.data.message : "Academic year updated successfully.")
+    };
+}

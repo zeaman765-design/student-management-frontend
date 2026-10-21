@@ -20,6 +20,7 @@ export const CONTROL_PERMISSIONS = Object.freeze({
     updateStudent: "students:update",
     deleteStudent: "students:delete",
     createAcademicYear: "academic_years:create",
+    updateAcademicYear: "academic_years:update",
     deleteAcademicYear: "academic_years:delete",
     createClass: "classes:create",
     deleteClass: "classes:delete",
