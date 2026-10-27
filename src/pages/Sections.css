@@ -1,4 +1,4 @@
-/* Sections page */
+﻿/* Sections page */
 .sections-page {
     width: 100%;
 }
@@ -108,4 +108,91 @@
 .sections-message {
     margin: 16px 0;
     color: #334155;
+}
+
+/* Delete button */
+.sections-delete-button {
+    padding: 6px 12px;
+    border: none;
+    border-radius: 6px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.sections-delete-button:hover:not(:disabled) {
+    background: #dc2626;
+}
+
+.sections-delete-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Confirmation dialog overlay */
+.sections-confirm-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+}
+
+.sections-confirm-dialog {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 28px 32px;
+    max-width: 420px;
+    width: 100%;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+}
+
+.sections-confirm-dialog h2 {
+    margin: 0 0 12px;
+    color: #1e293b;
+    font-size: 18px;
+}
+
+.sections-confirm-dialog p {
+    color: #475569;
+    margin: 0 0 24px;
+}
+
+.sections-confirm-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}
+
+.sections-confirm-delete-button {
+    padding: 9px 18px;
+    border: none;
+    border-radius: 8px;
+    background: #ef4444;
+    color: #ffffff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sections-confirm-delete-button:hover {
+    background: #dc2626;
+}
+
+.sections-confirm-cancel-button {
+    padding: 9px 18px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #334155;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sections-confirm-cancel-button:hover {
+    background: #f1f5f9;
 }

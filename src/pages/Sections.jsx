@@ -7,7 +7,7 @@ import {
     hasPermission
 } from "../auth/permissions";
 import { usePermissions } from "../hooks/usePermissions";
-import { loadSectionsPageData } from "./sectionsPageData";
+import { loadSectionsPageData, deleteSection } from "./sectionsPageData";
 import { LIST_LOAD_STATES, deriveListState } from "./listLoadState";
 import "./Sections.css";
 function Sections() {
@@ -19,11 +19,48 @@ function Sections() {
     const [loading, setLoading] = useState(true);
     const [message, setMessage] = useState("");
     const [loadError, setLoadError] = useState("");
+    const [deletingId, setDeletingId] = useState(null);
+    const [confirmDelete, setConfirmDelete] = useState(null);
 
     const { state, permissions } = usePermissions();
     const loadState = deriveListState({ loading, error: loadError, items: sections });
     const canCreateSection = hasPermission(permissions, CONTROL_PERMISSIONS.createSection);
+    const canDeleteSection = hasPermission(permissions, CONTROL_PERMISSIONS.deleteSection);
     const canReadClasses = hasPermission(permissions, PAGE_PERMISSIONS.classes);
+
+    const handleDeleteSection = (section) => {
+        if (!canDeleteSection || deletingId !== null) return;
+        setConfirmDelete(section);
+    };
+
+    const handleConfirmDelete = async () => {
+        if (!confirmDelete || deletingId !== null || !canDeleteSection) return;
+        const section = confirmDelete;
+        setConfirmDelete(null);
+        setMessage("");
+        setDeletingId(section._id);
+
+        const result = await deleteSection({
+            request: (path, options) => apiRequest(path, { ...options, authenticated: true }),
+            sectionId: section._id
+        });
+
+        setDeletingId(null);
+
+        if (!result.ok) {
+            setMessage(result.message || "Failed to delete section.");
+            return;
+        }
+
+        setSections((previousSections) =>
+            previousSections.filter((s) => s._id !== section._id)
+        );
+        setMessage(result.message || "Section deleted successfully!");
+    };
+
+    const handleCancelDelete = () => {
+        setConfirmDelete(null);
+    };
 
     useEffect(() => {
         if (state !== PERMISSION_STATES.READY) return undefined;
@@ -61,6 +98,41 @@ function Sections() {
        <div className="sections-page">
             <h1>Sections</h1>
             <p>Manage sections within each class.</p>
+
+            {confirmDelete && (
+                <div
+                    className="sections-confirm-overlay"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="confirm-delete-heading"
+                >
+                    <div className="sections-confirm-dialog">
+                        <h2 id="confirm-delete-heading">Delete Section</h2>
+                        <p>
+                            Are you sure you want to delete <strong>{confirmDelete.name}</strong>?
+                            This action cannot be undone.
+                        </p>
+                        <div className="sections-confirm-actions">
+                            <button
+                                type="button"
+                                className="sections-confirm-delete-button"
+                                onClick={handleConfirmDelete}
+                                disabled={deletingId !== null}
+                            >
+                                Delete
+                            </button>
+                            <button
+                                type="button"
+                                className="sections-confirm-cancel-button"
+                                onClick={handleCancelDelete}
+                                disabled={deletingId !== null}
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
           {canCreateSection && (
           <form
     className="sections-form"
@@ -174,6 +246,7 @@ function Sections() {
                             <th>Section</th>
                             <th>Class</th>
                             <th>Capacity</th>
+                            {canDeleteSection && <th>Actions</th>}
                         </tr>
                     </thead>
 
@@ -185,6 +258,19 @@ function Sections() {
                                     {section.class?.name || "Unknown class"}
                                 </td>
                                 <td>{section.capacity}</td>
+                                {canDeleteSection && (
+                                    <td>
+                                        <button
+                                            type="button"
+                                            className="sections-delete-button"
+                                            onClick={() => handleDeleteSection(section)}
+                                            disabled={deletingId !== null}
+                                            aria-label={`Delete ${section.name}`}
+                                        >
+                                            {deletingId === section._id ? "Deleting\u2026" : "Delete"}
+                                        </button>
+                                    </td>
+                                )}
                             </tr>
                         ))}
                     </tbody>
