@@ -11,7 +11,7 @@
  * Parameters:
  *   request: injected authenticated request function
  *   studentId: ID of the student to update
- *   data: { name, age, department, year }
+ *   data: { name, age, department, year, class, section }
  *
  * Returns:
  *   { ok: true,  status, data, message }   — server confirmed update
@@ -40,6 +40,8 @@ export async function updateStudent({ request, studentId, data } = {}) {
     }
 
     const { name, age, department, year } = data;
+    const classVal = data.class !== undefined ? data.class : data.classId;
+    const sectionVal = data.section !== undefined ? data.section : data.sectionId;
 
     if (name !== undefined) {
         if (typeof name !== "string" || !name.trim()) {
@@ -77,11 +79,38 @@ export async function updateStudent({ request, studentId, data } = {}) {
         }
     }
 
+    if (classVal !== undefined) {
+        if (classVal !== null && (typeof classVal !== "string" || !classVal.trim())) {
+            return {
+                ok: false,
+                message: "Class ID must be a valid identifier or null."
+            };
+        }
+    }
+
+    if (sectionVal !== undefined) {
+        if (sectionVal !== null && (typeof sectionVal !== "string" || !sectionVal.trim())) {
+            return {
+                ok: false,
+                message: "Section ID must be a valid identifier or null."
+            };
+        }
+    }
+
+    if (classVal === null && sectionVal !== null && sectionVal !== undefined) {
+        return {
+            ok: false,
+            message: "A student cannot be assigned to a section without an assigned class."
+        };
+    }
+
     const body = {};
     if (name !== undefined) body.name = name.trim();
     if (age !== undefined) body.age = age;
     if (department !== undefined) body.department = department.trim();
     if (year !== undefined) body.year = year;
+    if (classVal !== undefined) body.class = classVal === null ? null : classVal.trim();
+    if (sectionVal !== undefined) body.section = sectionVal === null ? null : sectionVal.trim();
 
     if (Object.keys(body).length === 0) {
         return {

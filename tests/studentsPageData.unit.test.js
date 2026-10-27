@@ -113,7 +113,9 @@ test("updateStudent supports updating individual allowed fields", async () => {
         { data: { name: "New Name" }, expectedBody: { name: "New Name" } },
         { data: { age: 25 }, expectedBody: { age: 25 } },
         { data: { department: "Electrical" }, expectedBody: { department: "Electrical" } },
-        { data: { year: 4 }, expectedBody: { year: 4 } }
+        { data: { year: 4 }, expectedBody: { year: 4 } },
+        { data: { class: "cls-1" }, expectedBody: { class: "cls-1" } },
+        { data: { section: "sec-1" }, expectedBody: { section: "sec-1" } }
     ];
 
     for (const { data, expectedBody } of fieldsToTest) {
@@ -130,6 +132,161 @@ test("updateStudent supports updating individual allowed fields", async () => {
         assert.equal(result.ok, true);
         assert.deepEqual(calls[0].options?.body, expectedBody);
     }
+});
+
+test("updateStudent supports updating class and section with valid identifiers", async () => {
+    const calls = [];
+    const result = await updateStudent({
+        request: async (path, options) => {
+            calls.push({ path, options });
+            return updateOk({ _id: "stu-1", class: "cls-100", section: "sec-200" });
+        },
+        studentId: "stu-1",
+        data: {
+            class: "cls-100",
+            section: "sec-200"
+        }
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].options?.body, {
+        class: "cls-100",
+        section: "sec-200"
+    });
+});
+
+test("updateStudent supports classId and sectionId property aliases", async () => {
+    const calls = [];
+    const result = await updateStudent({
+        request: async (path, options) => {
+            calls.push({ path, options });
+            return updateOk({});
+        },
+        studentId: "stu-1",
+        data: {
+            classId: "cls-100",
+            sectionId: "sec-200"
+        }
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].options?.body, {
+        class: "cls-100",
+        section: "sec-200"
+    });
+});
+
+test("updateStudent supports assigning class while clearing section via section: null", async () => {
+    const calls = [];
+    const result = await updateStudent({
+        request: async (path, options) => {
+            calls.push({ path, options });
+            return updateOk({});
+        },
+        studentId: "stu-1",
+        data: {
+            class: "cls-100",
+            section: null
+        }
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].options?.body, {
+        class: "cls-100",
+        section: null
+    });
+});
+
+test("updateStudent supports clearing both class and section via null", async () => {
+    const calls = [];
+    const result = await updateStudent({
+        request: async (path, options) => {
+            calls.push({ path, options });
+            return updateOk({});
+        },
+        studentId: "stu-1",
+        data: {
+            class: null,
+            section: null
+        }
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].options?.body, {
+        class: null,
+        section: null
+    });
+});
+
+test("updateStudent supports clearing class when section is omitted", async () => {
+    const calls = [];
+    const result = await updateStudent({
+        request: async (path, options) => {
+            calls.push({ path, options });
+            return updateOk({});
+        },
+        studentId: "stu-1",
+        data: {
+            class: null
+        }
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].options?.body, {
+        class: null
+    });
+});
+
+test("updateStudent trims surrounding whitespace from class and section identifiers", async () => {
+    const calls = [];
+    const result = await updateStudent({
+        request: async (path, options) => {
+            calls.push({ path, options });
+            return updateOk({});
+        },
+        studentId: "stu-1",
+        data: {
+            class: "  cls-100  ",
+            section: "  sec-200  "
+        }
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].options?.body, {
+        class: "cls-100",
+        section: "sec-200"
+    });
+});
+
+test("updateStudent ignores immutable identity fields when updating class and section", async () => {
+    const calls = [];
+    const result = await updateStudent({
+        request: async (path, options) => {
+            calls.push({ path, options });
+            return updateOk({});
+        },
+        studentId: "stu-1",
+        data: {
+            class: "cls-1",
+            section: "sec-1",
+            studentNumber: "ASTU/2026/001",
+            linkedUser: "usr-999",
+            _id: "stu-malicious"
+        }
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].options?.body, {
+        class: "cls-1",
+        section: "sec-1"
+    });
 });
 
 // ---------------------------------------------------------------------------
@@ -267,6 +424,52 @@ test("updateStudent accepts valid boundary study years (1 and 6)", async () => {
     }
 });
 
+test("updateStudent rejects assigning a section when class is explicitly cleared (null)", async () => {
+    let called = false;
+    const result = await updateStudent({
+        request: async () => { called = true; return updateOk({}); },
+        studentId: "stu-1",
+        data: {
+            class: null,
+            section: "sec-200"
+        }
+    });
+
+    assert.equal(called, false);
+    assert.equal(result.ok, false);
+    assert.equal(result.message, "A student cannot be assigned to a section without an assigned class.");
+});
+
+test("updateStudent validates class and rejects invalid non-null or non-string values without sending a request", async () => {
+    for (const invalidClass of ["", "   ", 123, true, {}, []]) {
+        let called = false;
+        const result = await updateStudent({
+            request: async () => { called = true; return updateOk({}); },
+            studentId: "stu-1",
+            data: { class: invalidClass }
+        });
+
+        assert.equal(called, false);
+        assert.equal(result.ok, false);
+        assert.equal(result.message, "Class ID must be a valid identifier or null.");
+    }
+});
+
+test("updateStudent validates section and rejects invalid non-null or non-string values without sending a request", async () => {
+    for (const invalidSection of ["", "   ", 123, true, {}, []]) {
+        let called = false;
+        const result = await updateStudent({
+            request: async () => { called = true; return updateOk({}); },
+            studentId: "stu-1",
+            data: { section: invalidSection }
+        });
+
+        assert.equal(called, false);
+        assert.equal(result.ok, false);
+        assert.equal(result.message, "Section ID must be a valid identifier or null.");
+    }
+});
+
 test("updateStudent validates that at least one field to update is required without sending a request", async () => {
     for (const data of [{}, { studentNumber: "ASTU/001" }, { unknownField: "val" }]) {
         let called = false;
@@ -296,6 +499,19 @@ test("updateStudent returns backend message on 400 validation error", async () =
     assert.equal(result.ok, false);
     assert.equal(result.status, 400);
     assert.equal(result.message, "Invalid student ID");
+});
+
+test("updateStudent returns backend message on 400 section/class mismatch", async () => {
+    const mismatchMessage = "The selected section does not belong to the selected class";
+    const result = await updateStudent({
+        request: async () => updateFail(400, { message: mismatchMessage }),
+        studentId: "stu-1",
+        data: { class: "cls-100", section: "sec-999" }
+    });
+
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 400);
+    assert.equal(result.message, mismatchMessage);
 });
 
 test("updateStudent returns backend message on 403 access denied", async () => {

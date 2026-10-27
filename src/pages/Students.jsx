@@ -177,6 +177,21 @@ function Students() {
             return;
         }
 
+        const selectedClassId = editingStudent.class ? editingStudent.class.trim() : null;
+        let selectedSectionId = editingStudent.section ? editingStudent.section.trim() : null;
+
+        if (!selectedClassId) {
+            selectedSectionId = null;
+        } else if (selectedSectionId && sections.length > 0) {
+            const isSectionValid = sections.some((s) => {
+                const sClassId = s.class?._id || s.class;
+                return String(s._id) === String(selectedSectionId) && String(sClassId) === String(selectedClassId);
+            });
+            if (!isSectionValid) {
+                selectedSectionId = null;
+            }
+        }
+
         updatingRef.current = true;
         setUpdating(true);
         setMessage("");
@@ -189,7 +204,9 @@ function Students() {
                     name: name.trim(),
                     age: ageNum,
                     department: department.trim(),
-                    year: yearNum
+                    year: yearNum,
+                    class: selectedClassId,
+                    section: selectedSectionId
                 }
             });
 
@@ -198,8 +215,19 @@ function Students() {
                 return;
             }
 
+            const updated = result.data;
+            const populated = {
+                ...updated,
+                class: typeof updated?.class === "object" && updated?.class !== null
+                    ? updated.class
+                    : (updated?.class ? (classes.find((c) => c._id === updated.class) || updated.class) : null),
+                section: typeof updated?.section === "object" && updated?.section !== null
+                    ? updated.section
+                    : (updated?.section ? (sections.find((s) => s._id === updated.section) || updated.section) : null)
+            };
+
             setStudents((prev) =>
-                prev.map((student) => student._id === _id ? result.data : student)
+                prev.map((student) => student._id === _id ? populated : student)
             );
 
             setEditingStudent(null);
@@ -241,20 +269,20 @@ function Students() {
 
 
 
-useEffect(() => {
-    const fetchClassesAndSections = async () => {
-        const options = await loadStudentFormOptions({
-            request: (path) => apiRequest(path, { authenticated: true }),
-            canReadClasses,
-            canReadSections
-        });
+    useEffect(() => {
+        const fetchClassesAndSections = async () => {
+            const options = await loadStudentFormOptions({
+                request: (path) => apiRequest(path, { authenticated: true }),
+                canReadClasses,
+                canReadSections
+            });
 
-        setClasses(options.classes);
-        setSections(options.sections);
-    };
+            setClasses(options.classes);
+            setSections(options.sections);
+        };
 
-    fetchClassesAndSections();
-}, [canReadClasses, canReadSections]);
+        fetchClassesAndSections();
+    }, [canReadClasses, canReadSections]);
 
 
     const filteredStudents = students
@@ -340,11 +368,10 @@ useEffect(() => {
 
             {message && (
                 <div
-                    className={`student-message ${
-                        message.toLowerCase().includes("success")
+                    className={`student-message ${message.toLowerCase().includes("success")
                             ? "student-message-success"
                             : "student-message-error"
-                    }`}
+                        }`}
                     role="status"
                 >
                     <span>
@@ -415,47 +442,47 @@ useEffect(() => {
                         </div>
 
 
-<div className="student-field">
-    <label htmlFor="studentClass">Class</label>
-    <select
-        id="studentClass"
-        value={selectedClass}
-        onChange={(e) => {
-            setSelectedClass(e.target.value);
-            setSelectedSection("");
-        }}
-    >
-        <option value="">Select Class</option>
-        {classes.map((classItem) => (
-            <option key={classItem._id} value={classItem._id}>
-                {classItem.name}
-            </option>
-        ))}
-    </select>
-</div>
+                        <div className="student-field">
+                            <label htmlFor="studentClass">Class</label>
+                            <select
+                                id="studentClass"
+                                value={selectedClass}
+                                onChange={(e) => {
+                                    setSelectedClass(e.target.value);
+                                    setSelectedSection("");
+                                }}
+                            >
+                                <option value="">Select Class</option>
+                                {classes.map((classItem) => (
+                                    <option key={classItem._id} value={classItem._id}>
+                                        {classItem.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
 
-<div className="student-field">
-    <label htmlFor="studentSection">Section</label>
-    <select
-        id="studentSection"
-        value={selectedSection}
-        onChange={(e) => setSelectedSection(e.target.value)}
-        disabled={!selectedClass}
-    >
-        <option value="">Select Section</option>
-        {sections
-            .filter((sectionItem) => {
-                const sectionClassId =
-                    sectionItem.class?._id || sectionItem.class;
-                return sectionClassId === selectedClass;
-            })
-            .map((sectionItem) => (
-                <option key={sectionItem._id} value={sectionItem._id}>
-                    {sectionItem.name}
-                </option>
-            ))}
-    </select>
-</div>
+                        <div className="student-field">
+                            <label htmlFor="studentSection">Section</label>
+                            <select
+                                id="studentSection"
+                                value={selectedSection}
+                                onChange={(e) => setSelectedSection(e.target.value)}
+                                disabled={!selectedClass}
+                            >
+                                <option value="">Select Section</option>
+                                {sections
+                                    .filter((sectionItem) => {
+                                        const sectionClassId =
+                                            sectionItem.class?._id || sectionItem.class;
+                                        return sectionClassId === selectedClass;
+                                    })
+                                    .map((sectionItem) => (
+                                        <option key={sectionItem._id} value={sectionItem._id}>
+                                            {sectionItem.name}
+                                        </option>
+                                    ))}
+                            </select>
+                        </div>
 
 
                         <div className="student-field">
@@ -564,6 +591,58 @@ useEffect(() => {
                                 }
                                 required
                             />
+                        </div>
+
+                        <div className="student-field">
+                            <label htmlFor="edit-studentClass">Class</label>
+                            <select
+                                id="edit-studentClass"
+                                value={editingStudent.class || ""}
+                                onChange={(e) => {
+                                    const newClass = e.target.value;
+                                    setEditingStudent((prev) => ({
+                                        ...prev,
+                                        class: newClass,
+                                        section: ""
+                                    }));
+                                }}
+                            >
+                                <option value="">Select Class</option>
+                                {classes.map((classItem) => (
+                                    <option key={classItem._id} value={classItem._id}>
+                                        {classItem.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="student-field">
+                            <label htmlFor="edit-studentSection">Section</label>
+                            <select
+                                id="edit-studentSection"
+                                value={editingStudent.section || ""}
+                                onChange={(e) => {
+                                    const newSection = e.target.value;
+                                    setEditingStudent((prev) => ({
+                                        ...prev,
+                                        section: newSection
+                                    }));
+                                }}
+                                disabled={!editingStudent.class}
+                            >
+                                <option value="">Select Section</option>
+                                {sections
+                                    .filter((sectionItem) => {
+                                        const sectionClassId =
+                                            sectionItem.class?._id || sectionItem.class;
+                                        return sectionClassId === editingStudent.class;
+                                    })
+                                    .map((sectionItem) => (
+                                        <option key={sectionItem._id} value={sectionItem._id}>
+                                            {sectionItem.name}
+                                        </option>
+                                    ))}
+                            </select>
                         </div>
 
                         <div className="student-field">
@@ -724,9 +803,24 @@ useEffect(() => {
                                                             className="student-edit-button"
                                                             onClick={() => {
                                                                 setShowForm(false);
+                                                                const studentClassId = student.class?._id || student.class || "";
+                                                                let studentSectionId = student.section?._id || student.section || "";
+                                                                if (!studentClassId) {
+                                                                    studentSectionId = "";
+                                                                } else if (studentSectionId && sections.length > 0) {
+                                                                    const isValid = sections.some((s) => {
+                                                                        const sClassId = s.class?._id || s.class;
+                                                                        return String(s._id) === String(studentSectionId) && String(sClassId) === String(studentClassId);
+                                                                    });
+                                                                    if (!isValid) {
+                                                                        studentSectionId = "";
+                                                                    }
+                                                                }
                                                                 setEditingStudent({
                                                                     ...student,
-                                                                    year: String(student.year)
+                                                                    year: String(student.year),
+                                                                    class: studentClassId ? String(studentClassId) : "",
+                                                                    section: studentSectionId ? String(studentSectionId) : ""
                                                                 });
                                                                 setMessage("");
                                                             }}
