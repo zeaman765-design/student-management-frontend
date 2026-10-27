@@ -165,3 +165,126 @@ export async function updateStudent({ request, studentId, data } = {}) {
         message: (typeof result.data?.message === "string" ? result.data.message : "Student updated successfully.")
     };
 }
+
+/**
+ * Resolve a displayable class name for a student record.
+ *
+ * Parameters:
+ *   studentClass: populated class object, class ID string, null, or undefined
+ *   classes: optional list of loaded class objects [{ _id, name }]
+ *
+ * Returns:
+ *   Readable class name string, or "—" if not assigned or unresolvable.
+ */
+export function getStudentClassLabel(studentClass, classes = []) {
+    if (!studentClass) {
+        return "—";
+    }
+
+    if (typeof studentClass === "object") {
+        if (typeof studentClass.name === "string" && studentClass.name.trim()) {
+            return studentClass.name.trim();
+        }
+        const id = studentClass._id || studentClass.id;
+        if (id && Array.isArray(classes)) {
+            const matched = classes.find((c) => String(c?._id) === String(id));
+            if (typeof matched?.name === "string" && matched.name.trim()) {
+                return matched.name.trim();
+            }
+        }
+        return "—";
+    }
+
+    if (typeof studentClass === "string") {
+        const trimmed = studentClass.trim();
+        if (!trimmed) {
+            return "—";
+        }
+        if (Array.isArray(classes)) {
+            const matched = classes.find(
+                (c) => String(c?._id) === String(trimmed) || String(c?.name) === String(trimmed)
+            );
+            if (typeof matched?.name === "string" && matched.name.trim()) {
+                return matched.name.trim();
+            }
+        }
+        return "—";
+    }
+
+    return "—";
+}
+
+/**
+ * Resolve a displayable section name for a student record.
+ *
+ * Parameters:
+ *   studentSection: populated section object, section ID string, null, or undefined
+ *   sections: optional list of loaded section objects [{ _id, name }]
+ *
+ * Returns:
+ *   Readable section name string, or "—" if not assigned or unresolvable.
+ */
+export function getStudentSectionLabel(studentSection, sections = []) {
+    if (!studentSection) {
+        return "—";
+    }
+
+    if (typeof studentSection === "object") {
+        if (typeof studentSection.name === "string" && studentSection.name.trim()) {
+            return studentSection.name.trim();
+        }
+        const id = studentSection._id || studentSection.id;
+        if (id && Array.isArray(sections)) {
+            const matched = sections.find((s) => String(s?._id) === String(id));
+            if (typeof matched?.name === "string" && matched.name.trim()) {
+                return matched.name.trim();
+            }
+        }
+        return "—";
+    }
+
+    if (typeof studentSection === "string") {
+        const trimmed = studentSection.trim();
+        if (!trimmed) {
+            return "—";
+        }
+        if (Array.isArray(sections)) {
+            const matched = sections.find(
+                (s) => String(s?._id) === String(trimmed) || String(s?.name) === String(trimmed)
+            );
+            if (typeof matched?.name === "string" && matched.name.trim()) {
+                return matched.name.trim();
+            }
+        }
+        return "—";
+    }
+
+    return "—";
+}
+
+export const getStudentClassName = getStudentClassLabel;
+export const getStudentSectionName = getStudentSectionLabel;
+
+/**
+ * Normalize class and section display names for a student record.
+ *
+ * Parameters:
+ *   student: student record { class, section, ... }
+ *   options: { classes, sections }
+ *
+ * Returns:
+ *   { className, sectionName }
+ */
+export function formatStudentDisplay(student, { classes = [], sections = [] } = {}) {
+    if (!student || typeof student !== "object") {
+        return {
+            className: "—",
+            sectionName: "—"
+        };
+    }
+
+    return {
+        className: getStudentClassLabel(student.class, classes),
+        sectionName: getStudentSectionLabel(student.section, sections)
+    };
+}

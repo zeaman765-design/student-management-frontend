@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { updateStudent } from "../src/pages/studentsPageData.js";
+import {
+    updateStudent,
+    getStudentClassLabel,
+    getStudentSectionLabel,
+    getStudentClassName,
+    getStudentSectionName,
+    formatStudentDisplay
+} from "../src/pages/studentsPageData.js";
 import {
     CONTROL_PERMISSIONS,
     PAGE_PERMISSIONS,
@@ -700,4 +707,164 @@ test("hasPermission fails closed for checking, unavailable, and unauthenticated-
             `Expected false for permissions: ${String(permissions)}`
         );
     }
+});
+
+// ---------------------------------------------------------------------------
+// Student Directory Class and Section Display Normalization
+// ---------------------------------------------------------------------------
+
+const sampleClasses = [
+    { _id: "cls-1", name: "Computer Science 3A" },
+    { _id: "cls-2", name: "Electrical Engineering 2B" }
+];
+
+const sampleSections = [
+    { _id: "sec-1", name: "Section 1", class: "cls-1" },
+    { _id: "sec-2", name: "Section 2", class: "cls-1" }
+];
+
+test("getStudentClassLabel resolves readable name from populated class object", () => {
+    assert.equal(getStudentClassLabel({ _id: "cls-1", name: "Computer Science 3A" }), "Computer Science 3A");
+    assert.equal(getStudentClassLabel({ name: "  Grade 10  " }), "Grade 10");
+});
+
+test("getStudentClassLabel resolves readable name from class ID string using classes list", () => {
+    assert.equal(getStudentClassLabel("cls-1", sampleClasses), "Computer Science 3A");
+    assert.equal(getStudentClassLabel("cls-2", sampleClasses), "Electrical Engineering 2B");
+    assert.equal(getStudentClassLabel("  cls-1  ", sampleClasses), "Computer Science 3A");
+});
+
+test("getStudentClassLabel resolves readable name from populated object missing name but having _id", () => {
+    assert.equal(getStudentClassLabel({ _id: "cls-1" }, sampleClasses), "Computer Science 3A");
+    assert.equal(getStudentClassLabel({ id: "cls-2" }, sampleClasses), "Electrical Engineering 2B");
+});
+
+test("getStudentClassLabel does not expose internal ID when readable class name is available", () => {
+    const rawId = "661b2c3d4e5f6a7b8c9d0e1f";
+    const classes = [{ _id: rawId, name: "Mechanical Engineering 4A" }];
+    const label = getStudentClassLabel(rawId, classes);
+    assert.equal(label, "Mechanical Engineering 4A");
+    assert.notEqual(label, rawId);
+});
+
+test("getStudentClassLabel returns em dash for missing, null, undefined, or empty class", () => {
+    for (const emptyVal of [null, undefined, "", "   "]) {
+        assert.equal(getStudentClassLabel(emptyVal, sampleClasses), "—");
+    }
+});
+
+test("getStudentClassLabel returns em dash for unresolvable class without crashing", () => {
+    assert.equal(getStudentClassLabel("cls-unknown", sampleClasses), "—");
+    assert.equal(getStudentClassLabel("cls-unknown", []), "—");
+    assert.equal(getStudentClassLabel("cls-unknown", null), "—");
+    assert.equal(getStudentClassLabel("cls-unknown", undefined), "—");
+    assert.equal(getStudentClassLabel({ _id: "cls-unknown" }, sampleClasses), "—");
+    assert.equal(getStudentClassLabel({}, sampleClasses), "—");
+});
+
+test("getStudentClassLabel handles non-string non-object values safely", () => {
+    for (const invalid of [123, true, false, () => { }, [1, 2]]) {
+        assert.equal(getStudentClassLabel(invalid, sampleClasses), "—");
+    }
+});
+
+test("getStudentSectionLabel resolves readable name from populated section object", () => {
+    assert.equal(getStudentSectionLabel({ _id: "sec-1", name: "Section 1" }), "Section 1");
+    assert.equal(getStudentSectionLabel({ name: "  Lab Group B  " }), "Lab Group B");
+});
+
+test("getStudentSectionLabel resolves readable name from section ID string using sections list", () => {
+    assert.equal(getStudentSectionLabel("sec-1", sampleSections), "Section 1");
+    assert.equal(getStudentSectionLabel("sec-2", sampleSections), "Section 2");
+    assert.equal(getStudentSectionLabel("  sec-1  ", sampleSections), "Section 1");
+});
+
+test("getStudentSectionLabel resolves readable name from populated object missing name but having _id", () => {
+    assert.equal(getStudentSectionLabel({ _id: "sec-1" }, sampleSections), "Section 1");
+    assert.equal(getStudentSectionLabel({ id: "sec-2" }, sampleSections), "Section 2");
+});
+
+test("getStudentSectionLabel does not expose internal ID when readable section name is available", () => {
+    const rawId = "661c3d4e5f6a7b8c9d0e1f2a";
+    const sections = [{ _id: rawId, name: "Section Alpha" }];
+    const label = getStudentSectionLabel(rawId, sections);
+    assert.equal(label, "Section Alpha");
+    assert.notEqual(label, rawId);
+});
+
+test("getStudentSectionLabel returns em dash for missing, null, undefined, or empty section", () => {
+    for (const emptyVal of [null, undefined, "", "   "]) {
+        assert.equal(getStudentSectionLabel(emptyVal, sampleSections), "—");
+    }
+});
+
+test("getStudentSectionLabel returns em dash for unresolvable section without crashing", () => {
+    assert.equal(getStudentSectionLabel("sec-unknown", sampleSections), "—");
+    assert.equal(getStudentSectionLabel("sec-unknown", []), "—");
+    assert.equal(getStudentSectionLabel("sec-unknown", null), "—");
+    assert.equal(getStudentSectionLabel("sec-unknown", undefined), "—");
+    assert.equal(getStudentSectionLabel({ _id: "sec-unknown" }, sampleSections), "—");
+    assert.equal(getStudentSectionLabel({}, sampleSections), "—");
+});
+
+test("getStudentSectionLabel handles non-string non-object values safely", () => {
+    for (const invalid of [123, true, false, () => { }, [1, 2]]) {
+        assert.equal(getStudentSectionLabel(invalid, sampleSections), "—");
+    }
+});
+
+test("formatStudentDisplay normalizes both class and section for directory rendering", () => {
+    const student1 = {
+        name: "Abebe Kebede",
+        class: "cls-1",
+        section: "sec-1"
+    };
+    const display1 = formatStudentDisplay(student1, {
+        classes: sampleClasses,
+        sections: sampleSections
+    });
+    assert.deepEqual(display1, {
+        className: "Computer Science 3A",
+        sectionName: "Section 1"
+    });
+
+    const student2 = {
+        name: "Sara Tesfaye",
+        class: null,
+        section: null
+    };
+    const display2 = formatStudentDisplay(student2, {
+        classes: sampleClasses,
+        sections: sampleSections
+    });
+    assert.deepEqual(display2, {
+        className: "—",
+        sectionName: "—"
+    });
+
+    const student3 = {
+        name: "Dawit Alemu",
+        class: { _id: "cls-2", name: "Electrical Engineering 2B" },
+        section: undefined
+    };
+    const display3 = formatStudentDisplay(student3);
+    assert.deepEqual(display3, {
+        className: "Electrical Engineering 2B",
+        sectionName: "—"
+    });
+});
+
+test("formatStudentDisplay handles null or malformed student records without crashing", () => {
+    for (const malformed of [null, undefined, "not-an-object", 42]) {
+        const display = formatStudentDisplay(malformed);
+        assert.deepEqual(display, {
+            className: "—",
+            sectionName: "—"
+        });
+    }
+});
+
+test("getStudentClassName and getStudentSectionName aliases match label helpers", () => {
+    assert.equal(getStudentClassName, getStudentClassLabel);
+    assert.equal(getStudentSectionName, getStudentSectionLabel);
 });

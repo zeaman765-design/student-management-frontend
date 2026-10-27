@@ -5,7 +5,7 @@ import { CONTROL_PERMISSIONS, PAGE_PERMISSIONS, hasPermission } from "../auth/pe
 import { usePermissions } from "../hooks/usePermissions";
 import { loadStudentFormOptions } from "./studentFormOptions";
 import { LIST_LOAD_STATES, deriveListState } from "./listLoadState";
-import { updateStudent } from "./studentsPageData";
+import { updateStudent, getStudentClassLabel, getStudentSectionLabel } from "./studentsPageData";
 
 function Students() {
     const [students, setStudents] = useState([]);
@@ -369,8 +369,8 @@ function Students() {
             {message && (
                 <div
                     className={`student-message ${message.toLowerCase().includes("success")
-                            ? "student-message-success"
-                            : "student-message-error"
+                        ? "student-message-success"
+                        : "student-message-error"
                         }`}
                     role="status"
                 >
@@ -766,6 +766,8 @@ function Students() {
                                         <th>AGE</th>
                                         <th>DEPARTMENT</th>
                                         <th>STUDY YEAR</th>
+                                        <th>CLASS</th>
+                                        <th>SECTION</th>
                                         <th>ACTIONS</th>
                                     </tr>
                                 </thead>
@@ -795,6 +797,8 @@ function Students() {
                                                     Year {student.year}
                                                 </span>
                                             </td>
+                                            <td>{getStudentClassLabel(student.class, classes)}</td>
+                                            <td>{getStudentSectionLabel(student.section, sections)}</td>
                                             <td>
                                                 <div className="student-row-actions">
                                                     {canUpdateStudent && (
