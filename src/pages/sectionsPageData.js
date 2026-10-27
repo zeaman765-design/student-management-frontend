@@ -1,4 +1,4 @@
-﻿const readResult = async (request, path) => {
+const readResult = async (request, path) => {
     try {
         const result = await request(path);
         return result && result.response ? result : null;
@@ -96,5 +96,126 @@ export async function deleteSection({ request, sectionId } = {}) {
         ok: true,
         status: result.response.status,
         message: result.data?.message || "Section deleted successfully."
+    };
+}
+
+/**
+ * Update an existing section by ID.
+ *
+ * Parameters:
+ *   request: injected authenticated request function
+ *   sectionId: ID of the section to update
+ *   data: { name, classId, capacity }
+ *
+ * Returns:
+ *   { ok: true,  status, data, message }   — server confirmed update
+ *   { ok: false, status?, message }        — validation error, conflict, server error, or network failure
+ */
+export async function updateSection({ request, sectionId, data } = {}) {
+    if (typeof request !== "function") {
+        return {
+            ok: false,
+            message: "A valid request function is required."
+        };
+    }
+
+    if (!sectionId || typeof sectionId !== "string" || !sectionId.trim()) {
+        return {
+            ok: false,
+            message: "Section ID is required."
+        };
+    }
+
+    if (!data || typeof data !== "object") {
+        return {
+            ok: false,
+            message: "Update data is required."
+        };
+    }
+
+    const { name, classId, capacity } = data;
+
+    if (name !== undefined) {
+        if (typeof name !== "string" || !name.trim()) {
+            return {
+                ok: false,
+                message: "Section name is required."
+            };
+        }
+    }
+
+    if (classId !== undefined) {
+        if (typeof classId !== "string" || !classId.trim()) {
+            return {
+                ok: false,
+                message: "Class selection is required."
+            };
+        }
+    }
+
+    if (capacity !== undefined) {
+        if (!Number.isInteger(capacity) || capacity < 1) {
+            return {
+                ok: false,
+                message: "Capacity must be a positive integer."
+            };
+        }
+    }
+
+    const body = {};
+    if (name !== undefined) body.name = name.trim();
+    if (classId !== undefined) body.classId = classId.trim();
+    if (capacity !== undefined) body.capacity = capacity;
+
+    if (Object.keys(body).length === 0) {
+        return {
+            ok: false,
+            message: "At least one field to update is required."
+        };
+    }
+
+    const trimmedId = sectionId.trim();
+
+    let result;
+    try {
+        result = await request(`/api/sections/${encodeURIComponent(trimmedId)}`, {
+            method: "PUT",
+            body
+        });
+    } catch {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result || !result.response) {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result.response.ok) {
+        const message = result.data?.message;
+        if (result.response.status === 503) {
+            return {
+                ok: false,
+                status: 503,
+                message: message || "The server is temporarily unavailable. Please try again later."
+            };
+        }
+        return {
+            ok: false,
+            status: result.response.status,
+            message: message || "Failed to update section."
+        };
+    }
+
+    return {
+        ok: true,
+        status: result.response.status,
+        data: result.data,
+        message: (typeof result.data?.message === "string" ? result.data.message : "Section updated successfully.")
     };
 }

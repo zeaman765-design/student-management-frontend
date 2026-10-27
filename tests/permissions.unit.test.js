@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import test from "node:test";
 import {
     CONTROL_PERMISSIONS,
@@ -45,6 +45,7 @@ test("canonical page and control keys match the approved backend matrix", () => 
         updateClass: "classes:update",
         deleteClass: "classes:delete",
         createSection: "sections:create",
+        updateSection: "sections:update",
         deleteSection: "sections:delete",
         deleteUser: "users:delete"
     });

@@ -1,4 +1,4 @@
-﻿export const PERMISSION_STATES = Object.freeze({
+export const PERMISSION_STATES = Object.freeze({
     CHECKING: "CHECKING",
     READY: "READY",
     UNAUTHENTICATED: "UNAUTHENTICATED",
@@ -26,6 +26,7 @@ export const CONTROL_PERMISSIONS = Object.freeze({
     updateClass: "classes:update",
     deleteClass: "classes:delete",
     createSection: "sections:create",
+    updateSection: "sections:update",
     deleteSection: "sections:delete",
     deleteUser: "users:delete"
 });
