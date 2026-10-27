@@ -1,10 +1,11 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../api/client";
 import { CONTROL_PERMISSIONS, PAGE_PERMISSIONS, hasPermission } from "../auth/permissions";
 import { usePermissions } from "../hooks/usePermissions";
 import { loadStudentFormOptions } from "./studentFormOptions";
 import { LIST_LOAD_STATES, deriveListState } from "./listLoadState";
+import { updateStudent } from "./studentsPageData";
 
 function Students() {
     const [students, setStudents] = useState([]);
@@ -22,6 +23,7 @@ function Students() {
     const [year, setYear] = useState("");
     const [editingStudent, setEditingStudent] = useState(null);
     const [updating, setUpdating] = useState(false);
+    const updatingRef = useRef(false);
     const [search, setSearch] = useState("");
     const [sortOrder, setSortOrder] = useState("asc");
     const [currentPage, setCurrentPage] = useState(1);
@@ -149,59 +151,61 @@ function Students() {
     };
 
     const handleUpdateStudent = async () => {
-        if (!editingStudent) return;
+        if (!editingStudent || updating || updatingRef.current || !canUpdateStudent) return;
 
         const { _id, name, age, department, year } = editingStudent;
 
-        if (!name.trim()) {
+        if (!name || !name.trim()) {
             setMessage("Student name is required");
             return;
         }
 
-        if (!age || Number(age) < 15 || Number(age) > 100) {
+        const ageNum = Number(age);
+        if (!age || Number.isNaN(ageNum) || !Number.isInteger(ageNum) || ageNum < 15 || ageNum > 100) {
             setMessage("Age must be between 15 and 100");
             return;
         }
 
-        if (!department.trim()) {
+        if (!department || !department.trim()) {
             setMessage("Department is required");
             return;
         }
 
-        if (!year || Number(year) < 1 || Number(year) > 6) {
+        const yearNum = Number(year);
+        if (!year || Number.isNaN(yearNum) || !Number.isInteger(yearNum) || yearNum < 1 || yearNum > 6) {
             setMessage("Year must be between 1 and 6");
             return;
         }
 
+        updatingRef.current = true;
         setUpdating(true);
         setMessage("");
 
         try {
-            const { response, data } = await apiRequest(`/api/students/${_id}`, {
-                method: "PUT",
-                authenticated: true,
-                body: {
+            const result = await updateStudent({
+                request: (path, options) => apiRequest(path, { ...options, authenticated: true }),
+                studentId: _id,
+                data: {
                     name: name.trim(),
-                    age: Number(age),
+                    age: ageNum,
                     department: department.trim(),
-                    year: Number(year)
+                    year: yearNum
                 }
             });
 
-            if (!response.ok) {
-                setMessage(data.message || "Failed to update student.");
+            if (!result.ok) {
+                setMessage(result.message || "Failed to update student.");
                 return;
             }
 
             setStudents((prev) =>
-                prev.map((student) => student._id === _id ? data : student)
+                prev.map((student) => student._id === _id ? result.data : student)
             );
 
             setEditingStudent(null);
-            setMessage("Student updated successfully!");
-        } catch {
-            setMessage("Could not connect to the server");
+            setMessage(result.message || "Student updated successfully!");
         } finally {
+            updatingRef.current = false;
             setUpdating(false);
         }
     };

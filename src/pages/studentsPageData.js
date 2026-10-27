@@ -1,0 +1,138 @@
+/**
+ * Data helpers for the Students page.
+ *
+ * Each helper accepts an injected `request` function matching the signature:
+ *   request(path, { method, authenticated, body }) => Promise<{ response, data }>
+ */
+
+/**
+ * Update an existing student by ID.
+ *
+ * Parameters:
+ *   request: injected authenticated request function
+ *   studentId: ID of the student to update
+ *   data: { name, age, department, year }
+ *
+ * Returns:
+ *   { ok: true,  status, data, message }   — server confirmed update
+ *   { ok: false, status?, message }        — validation error, conflict, server error, or network failure
+ */
+export async function updateStudent({ request, studentId, data } = {}) {
+    if (typeof request !== "function") {
+        return {
+            ok: false,
+            message: "A valid request function is required."
+        };
+    }
+
+    if (!studentId || typeof studentId !== "string" || !studentId.trim()) {
+        return {
+            ok: false,
+            message: "Student ID is required."
+        };
+    }
+
+    if (!data || typeof data !== "object") {
+        return {
+            ok: false,
+            message: "Update data is required."
+        };
+    }
+
+    const { name, age, department, year } = data;
+
+    if (name !== undefined) {
+        if (typeof name !== "string" || !name.trim()) {
+            return {
+                ok: false,
+                message: "Student name is required."
+            };
+        }
+    }
+
+    if (age !== undefined) {
+        if (!Number.isInteger(age) || age < 15 || age > 100) {
+            return {
+                ok: false,
+                message: "Age must be an integer between 15 and 100."
+            };
+        }
+    }
+
+    if (department !== undefined) {
+        if (typeof department !== "string" || !department.trim()) {
+            return {
+                ok: false,
+                message: "Department is required."
+            };
+        }
+    }
+
+    if (year !== undefined) {
+        if (!Number.isInteger(year) || year < 1 || year > 6) {
+            return {
+                ok: false,
+                message: "Year must be an integer between 1 and 6."
+            };
+        }
+    }
+
+    const body = {};
+    if (name !== undefined) body.name = name.trim();
+    if (age !== undefined) body.age = age;
+    if (department !== undefined) body.department = department.trim();
+    if (year !== undefined) body.year = year;
+
+    if (Object.keys(body).length === 0) {
+        return {
+            ok: false,
+            message: "At least one field to update is required."
+        };
+    }
+
+    const trimmedId = studentId.trim();
+
+    let result;
+    try {
+        result = await request(`/api/students/${encodeURIComponent(trimmedId)}`, {
+            method: "PUT",
+            authenticated: true,
+            body
+        });
+    } catch {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result || !result.response) {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result.response.ok) {
+        const message = result.data?.message;
+        if (result.response.status === 503) {
+            return {
+                ok: false,
+                status: 503,
+                message: message || "The server is temporarily unavailable. Please try again later."
+            };
+        }
+        return {
+            ok: false,
+            status: result.response.status,
+            message: message || "Failed to update student."
+        };
+    }
+
+    return {
+        ok: true,
+        status: result.response.status,
+        data: result.data,
+        message: (typeof result.data?.message === "string" ? result.data.message : "Student updated successfully.")
+    };
+}
