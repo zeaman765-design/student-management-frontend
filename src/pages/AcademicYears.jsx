@@ -3,7 +3,7 @@ import { apiRequest } from "../api/client";
 import { CONTROL_PERMISSIONS, hasPermission } from "../auth/permissions";
 import { usePermissions } from "../hooks/usePermissions";
 import { LIST_LOAD_STATES, deriveListState } from "./listLoadState";
-import { deleteAcademicYear, updateAcademicYear } from "./academicYearsPageData";
+import { createAcademicYear, deleteAcademicYear, updateAcademicYear } from "./academicYearsPageData";
 import "./AcademicYears.css";
 
 const formatDateForInput = (dateVal) => {
@@ -33,6 +33,7 @@ function AcademicYears() {
     const [isCurrent, setIsCurrent] = useState(false);
     const [saving, setSaving] = useState(false);
     const [deletingId, setDeletingId] = useState(null);
+    const [confirmDelete, setConfirmDelete] = useState(null);
     const [editingYear, setEditingYear] = useState(null);
     const [updating, setUpdating] = useState(false);
 
@@ -54,10 +55,9 @@ function AcademicYears() {
         setSaving(true);
 
         try {
-            const { response, data } = await apiRequest("/api/academic-years", {
-                method: "POST",
-                authenticated: true,
-                body: {
+            const result = await createAcademicYear({
+                request: apiRequest,
+                data: {
                     name,
                     startDate,
                     endDate,
@@ -65,11 +65,12 @@ function AcademicYears() {
                 }
             });
 
-            if (!response.ok) {
-                setMessage(data.message || "Failed to create academic year.");
+            if (!result.ok) {
+                setMessage(result.message || "Failed to create academic year.");
                 return;
             }
 
+            const data = result.data;
             setAcademicYears((previousYears) => {
                 const updatedYears = isCurrent
                     ? previousYears.map((year) => ({
@@ -85,7 +86,7 @@ function AcademicYears() {
             setStartDate("");
             setEndDate("");
             setIsCurrent(false);
-            setMessage("Academic year created successfully.");
+            setMessage(result.message || "Academic year created successfully.");
         } catch {
             setMessage("Could not connect to the server.");
         } finally {
@@ -121,7 +122,7 @@ function AcademicYears() {
         setMessage("");
 
         const result = await updateAcademicYear({
-            request: (path, options) => apiRequest(path, { ...options, authenticated: true }),
+            request: apiRequest,
             yearId: editingYear._id,
             data: {
                 name: editingYear.name,
@@ -155,38 +156,69 @@ function AcademicYears() {
         setMessage(result.message || "Academic year updated successfully.");
     };
 
-    const handleDeleteAcademicYear = async (year) => {
+    const handleRequestDelete = (year) => {
+        if (!year || deletingId !== null || updating || saving) return;
+        setMessage("");
+
         if (year.isCurrent) {
             setMessage("The current academic year cannot be deleted. Select a replacement first.");
             return;
         }
 
-        const confirmed = window.confirm(
-            `Are you sure you want to delete "${year.name}"? This action cannot be undone.`
-        );
+        setConfirmDelete(year);
+    };
 
-        if (!confirmed) return;
-
-        if (deletingId !== null) return;
-
+    const handleConfirmDelete = async () => {
+        if (!confirmDelete || deletingId !== null || updating || saving || !canDeleteAcademicYear) return;
+        const year = confirmDelete;
         setDeletingId(year._id);
         setMessage("");
 
-        const result = await deleteAcademicYear({
-            request: (path, options) => apiRequest(path, { ...options, authenticated: true }),
-            yearId: year._id
-        });
+        try {
+            const result = await deleteAcademicYear({
+                request: apiRequest,
+                yearId: year._id
+            });
 
-        setDeletingId(null);
+            if (!result.ok) {
+                setMessage(result.message || "Failed to delete academic year.");
+                setConfirmDelete(null);
+                return;
+            }
 
-        if (result.ok) {
             setAcademicYears((previous) =>
                 previous.filter((y) => y._id !== year._id)
             );
+            setMessage(result.message || "Academic year deleted successfully.");
+            setConfirmDelete(null);
+        } catch {
+            setMessage("Could not connect to the server.");
+            setConfirmDelete(null);
+        } finally {
+            setDeletingId(null);
         }
-
-        setMessage(result.message);
     };
+
+    const handleCancelDelete = () => {
+        if (deletingId !== null) return;
+        setConfirmDelete(null);
+    };
+
+    useEffect(() => {
+        if (!confirmDelete) return undefined;
+
+        const handleKeyDown = (event) => {
+            if (event.key === "Escape") {
+                if (deletingId !== null) return;
+                setConfirmDelete(null);
+            }
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => {
+            window.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [confirmDelete, deletingId]);
 
     useEffect(() => {
         const getAcademicYears = async () => {
@@ -238,6 +270,43 @@ function AcademicYears() {
             {message && (
                 <div role="alert">
                     {message}
+                </div>
+            )}
+
+            {confirmDelete && (
+                <div
+                    className="academic-years-confirm-overlay"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="academic-years-confirm-heading"
+                    aria-describedby="academic-years-confirm-desc"
+                >
+                    <div className="academic-years-confirm-dialog">
+                        <h2 id="academic-years-confirm-heading">Delete Academic Year</h2>
+                        <p id="academic-years-confirm-desc">
+                            Are you sure you want to delete <strong>{confirmDelete.name}</strong>?
+                            This action cannot be undone.
+                        </p>
+                        <div className="academic-years-confirm-actions">
+                            <button
+                                type="button"
+                                className="academic-years-confirm-delete-button"
+                                onClick={handleConfirmDelete}
+                                disabled={deletingId !== null}
+                            >
+                                {deletingId === confirmDelete._id ? "Deleting…" : "Delete"}
+                            </button>
+                            <button
+                                type="button"
+                                className="academic-years-confirm-cancel-button"
+                                onClick={handleCancelDelete}
+                                disabled={deletingId !== null}
+                                autoFocus
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
                 </div>
             )}
 
@@ -424,7 +493,7 @@ function AcademicYears() {
                                                         <button
                                                             type="button"
                                                             className="delete-academic-year-button"
-                                                            onClick={() => handleDeleteAcademicYear(year)}
+                                                            onClick={() => handleRequestDelete(year)}
                                                             disabled={saving || updating || deletingId !== null}
                                                             aria-label={`Delete ${year.name}`}
                                                         >

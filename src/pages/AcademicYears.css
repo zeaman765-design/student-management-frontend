@@ -282,3 +282,87 @@
 .academic-years-page form button.cancel-edit-button:hover {
     background: #e2e8f0;
 }
+
+/* Confirmation dialog overlay */
+.academic-years-confirm-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.academic-years-confirm-dialog {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 28px 32px;
+    max-width: 460px;
+    width: 90%;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+
+.academic-years-confirm-dialog h2 {
+    margin: 0 0 14px;
+    color: #1e293b;
+    font-size: 19px;
+    font-weight: 600;
+}
+
+.academic-years-confirm-dialog p {
+    color: #475569;
+    margin: 0 0 18px;
+    line-height: 1.5;
+    font-size: 14px;
+}
+
+.academic-years-confirm-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    margin-top: 24px;
+}
+
+.academic-years-confirm-delete-button {
+    padding: 9px 18px;
+    border: none;
+    border-radius: 8px;
+    background: #dc2626;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.academic-years-confirm-delete-button:hover:not(:disabled) {
+    background: #b91c1c;
+}
+
+.academic-years-confirm-delete-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.academic-years-confirm-cancel-button {
+    padding: 9px 18px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #475569;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.academic-years-confirm-cancel-button:hover:not(:disabled) {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+
+.academic-years-confirm-cancel-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

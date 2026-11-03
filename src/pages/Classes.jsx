@@ -3,7 +3,7 @@ import { apiRequest } from "../api/client";
 import { CONTROL_PERMISSIONS, hasPermission } from "../auth/permissions";
 import { usePermissions } from "../hooks/usePermissions";
 import { LIST_LOAD_STATES, deriveListState } from "./listLoadState";
-import { updateClass } from "./classesPageData";
+import { createClass, deleteClass, updateClass } from "./classesPageData";
 import "./Classes.css";
 
 function Classes() {
@@ -18,6 +18,8 @@ function Classes() {
     const [saving, setSaving] = useState(false);
     const [editingClass, setEditingClass] = useState(null);
     const [updating, setUpdating] = useState(false);
+    const [deletingId, setDeletingId] = useState(null);
+    const [confirmDelete, setConfirmDelete] = useState(null);
 
     const { permissions } = usePermissions();
     const loadState = deriveListState({ loading, error: loadError, items: classes });
@@ -25,39 +27,66 @@ function Classes() {
     const canUpdateClass = hasPermission(permissions, CONTROL_PERMISSIONS.updateClass);
     const canDeleteClass = hasPermission(permissions, CONTROL_PERMISSIONS.deleteClass);
 
-    const handleDeleteClass = async (classId) => {
-        if (updating) return;
+    const handleRequestDelete = (schoolClass) => {
+        if (!schoolClass || deletingId !== null || updating || saving) return;
+        setMessage("");
+        setConfirmDelete(schoolClass);
+    };
 
-        const confirmed = window.confirm(
-            "Are you sure you want to delete this class? This action cannot be undone."
-        );
-
-        if (!confirmed) return;
-
+    const handleConfirmDelete = async () => {
+        if (!confirmDelete || deletingId !== null || updating || saving || !canDeleteClass) return;
+        const schoolClass = confirmDelete;
+        setDeletingId(schoolClass._id);
         setMessage("");
 
         try {
-            const { response, data } = await apiRequest(`/api/classes/${classId}`, {
-                method: "DELETE",
-                authenticated: true
+            const result = await deleteClass({
+                request: apiRequest,
+                classId: schoolClass._id
             });
 
-            if (!response.ok) {
-                setMessage(data.message || "Failed to delete class.");
+            if (!result.ok) {
+                setMessage(result.message || "Failed to delete class.");
+                setConfirmDelete(null);
                 return;
             }
 
             setClasses((previousClasses) =>
                 previousClasses.filter(
-                    (schoolClass) => schoolClass._id !== classId
+                    (item) => item._id !== schoolClass._id
                 )
             );
 
-            setMessage(data.message || "Class deleted successfully!");
+            setMessage(result.message || "Class deleted successfully!");
+            setConfirmDelete(null);
         } catch {
             setMessage("Could not connect to the server.");
+            setConfirmDelete(null);
+        } finally {
+            setDeletingId(null);
         }
     };
+
+    const handleCancelDelete = () => {
+        if (deletingId !== null) return;
+        setConfirmDelete(null);
+    };
+
+    useEffect(() => {
+        if (!confirmDelete) return undefined;
+
+        const handleKeyDown = (event) => {
+            if (event.key === "Escape") {
+                if (deletingId !== null) return;
+                setConfirmDelete(null);
+            }
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => {
+            window.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [confirmDelete, deletingId]);
 
     const handleCreateClass = async (event) => {
         event.preventDefault();
@@ -65,29 +94,28 @@ function Classes() {
         setSaving(true);
 
         try {
-            const { response, data } = await apiRequest("/api/classes", {
-                method: "POST",
-                authenticated: true,
-                body: {
+            const result = await createClass({
+                request: apiRequest,
+                data: {
                     name: className,
                     academicYear: selectedAcademicYear
                 }
             });
 
-            if (!response.ok) {
-                setMessage(data.message || "Failed to create class.");
+            if (!result.ok) {
+                setMessage(result.message || "Failed to create class.");
                 return;
             }
 
             setClasses((previousClasses) =>
-                [...previousClasses, data].sort((a, b) =>
+                [...previousClasses, result.data].sort((a, b) =>
                     a.name.localeCompare(b.name)
                 )
             );
 
             setClassName("");
             setSelectedAcademicYear("");
-            setMessage("Class created successfully!");
+            setMessage(result.message || "Class created successfully!");
         } catch {
             setMessage("Could not connect to the server.");
         } finally {
@@ -129,7 +157,7 @@ function Classes() {
         setMessage("");
 
         const result = await updateClass({
-            request: (path, options) => apiRequest(path, { ...options, authenticated: true }),
+            request: apiRequest,
             classId: editingClass._id,
             data: {
                 name: editingClass.name,
@@ -210,6 +238,43 @@ function Classes() {
         <div className="classes-page">
             <h1>Classes</h1>
             <p>Manage classes for each academic year.</p>
+
+            {confirmDelete && (
+                <div
+                    className="classes-confirm-overlay"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="classes-confirm-heading"
+                    aria-describedby="classes-confirm-desc"
+                >
+                    <div className="classes-confirm-dialog">
+                        <h2 id="classes-confirm-heading">Delete Class</h2>
+                        <p id="classes-confirm-desc">
+                            Are you sure you want to delete <strong>{confirmDelete.name}</strong>?
+                            This action cannot be undone.
+                        </p>
+                        <div className="classes-confirm-actions">
+                            <button
+                                type="button"
+                                className="classes-confirm-delete-button"
+                                onClick={handleConfirmDelete}
+                                disabled={deletingId !== null}
+                            >
+                                {deletingId === confirmDelete._id ? "Deleting…" : "Delete"}
+                            </button>
+                            <button
+                                type="button"
+                                className="classes-confirm-cancel-button"
+                                onClick={handleCancelDelete}
+                                disabled={deletingId !== null}
+                                autoFocus
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {canCreateClass && (
                 <form className="classes-form" onSubmit={handleCreateClass}>
@@ -373,11 +438,11 @@ function Classes() {
                                                     <button
                                                         type="button"
                                                         className="delete-class-button"
-                                                        onClick={() => handleDeleteClass(schoolClass._id)}
-                                                        disabled={updating}
+                                                        onClick={() => handleRequestDelete(schoolClass)}
+                                                        disabled={updating || saving || deletingId !== null}
                                                         aria-label={`Delete ${schoolClass.name}`}
                                                     >
-                                                        Delete
+                                                        {deletingId === schoolClass._id ? "Deleting…" : "Delete"}
                                                     </button>
                                                 )}
                                             </div>

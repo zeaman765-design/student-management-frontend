@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { deleteAcademicYear, updateAcademicYear } from "../src/pages/academicYearsPageData.js";
+import { createAcademicYear, deleteAcademicYear, updateAcademicYear } from "../src/pages/academicYearsPageData.js";
 import {
     CONTROL_PERMISSIONS,
     PAGE_PERMISSIONS,
@@ -669,4 +669,137 @@ test("evaluateRouteAccess denies academic year update to users without the updat
         permissions: ["academic_years:read", "academic_years:update"],
         requiredPermission: CONTROL_PERMISSIONS.updateAcademicYear
     }), "granted");
+});
+
+// ---------------------------------------------------------------------------
+// createAcademicYear — helper contract & authentication
+// ---------------------------------------------------------------------------
+
+test("createAcademicYear sends an authenticated POST to /api/academic-years with sanitized payload", async () => {
+    const calls = [];
+    const created = {
+        _id: "year-new",
+        name: "2026/2027",
+        startDate: "2026-09-01",
+        endDate: "2027-06-30",
+        isCurrent: true
+    };
+
+    const result = await createAcademicYear({
+        request: async (path, options) => {
+            calls.push({ path, options });
+            return ok(created);
+        },
+        data: {
+            name: "  2026/2027  ",
+            startDate: "  2026-09-01  ",
+            endDate: "  2027-06-30  ",
+            isCurrent: true
+        }
+    });
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].path, "/api/academic-years");
+    assert.equal(calls[0].options?.method, "POST");
+    assert.equal(calls[0].options?.authenticated, true);
+    assert.deepEqual(calls[0].options?.body, {
+        name: "2026/2027",
+        startDate: "2026-09-01",
+        endDate: "2027-06-30",
+        isCurrent: true
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.data, created);
+    assert.equal(result.message, "Academic year created successfully.");
+});
+
+test("createAcademicYear validates input arguments and date ordering", async () => {
+    let called = false;
+    const req = async () => { called = true; return ok({}); };
+
+    // Request missing or invalid
+    const r1 = await createAcademicYear({ data: { name: "2026", startDate: "2026-01-01", endDate: "2026-12-31" } });
+    assert.equal(r1.ok, false);
+    assert.equal(r1.message, "A valid request function is required.");
+
+    // Data missing or invalid
+    const r2 = await createAcademicYear({ request: req });
+    assert.equal(r2.ok, false);
+    assert.equal(r2.message, "Academic year data is required.");
+
+    // Name missing
+    const r3 = await createAcademicYear({ request: req, data: { name: "  ", startDate: "2026-01-01", endDate: "2026-12-31" } });
+    assert.equal(r3.ok, false);
+    assert.equal(r3.message, "Academic year name is required.");
+
+    // Start date missing
+    const r4 = await createAcademicYear({ request: req, data: { name: "2026", startDate: "", endDate: "2026-12-31" } });
+    assert.equal(r4.ok, false);
+    assert.equal(r4.message, "Start date is required.");
+
+    // End date missing
+    const r5 = await createAcademicYear({ request: req, data: { name: "2026", startDate: "2026-01-01", endDate: "" } });
+    assert.equal(r5.ok, false);
+    assert.equal(r5.message, "End date is required.");
+
+    // End date before or equal to start date
+    const r6 = await createAcademicYear({ request: req, data: { name: "2026", startDate: "2026-06-01", endDate: "2026-01-01" } });
+    assert.equal(r6.ok, false);
+    assert.equal(r6.message, "End date must be after start date.");
+
+    const r7 = await createAcademicYear({ request: req, data: { name: "2026", startDate: "2026-01-01", endDate: "2026-01-01" } });
+    assert.equal(r7.ok, false);
+    assert.equal(r7.message, "End date must be after start date.");
+
+    // isCurrent non-boolean
+    const r8 = await createAcademicYear({ request: req, data: { name: "2026", startDate: "2026-01-01", endDate: "2026-12-31", isCurrent: "yes" } });
+    assert.equal(r8.ok, false);
+    assert.equal(r8.message, "isCurrent must be true or false.");
+
+    assert.equal(called, false);
+});
+
+test("createAcademicYear handles 409 duplicate conflict, 503 unavailable, and network failure", async () => {
+    // 409 duplicate
+    const r409 = await createAcademicYear({
+        request: async () => fail(409, { message: "Name collision" }),
+        data: { name: "2026", startDate: "2026-01-01", endDate: "2026-12-31" }
+    });
+    assert.equal(r409.ok, false);
+    assert.equal(r409.status, 409);
+    assert.equal(r409.message, "Name collision");
+
+    // 503 replica set
+    const r503 = await createAcademicYear({
+        request: async () => fail(503),
+        data: { name: "2026", startDate: "2026-01-01", endDate: "2026-12-31" }
+    });
+    assert.equal(r503.ok, false);
+    assert.equal(r503.status, 503);
+    assert.equal(r503.message, "The server is temporarily unavailable. Please try again later.");
+
+    // Network error
+    const rNet = await createAcademicYear({
+        request: async () => { throw new Error("Offline"); },
+        data: { name: "2026", startDate: "2026-01-01", endDate: "2026-12-31" }
+    });
+    assert.equal(rNet.ok, false);
+    assert.equal(rNet.message, "Could not connect to the server.");
+});
+
+test("deleteAcademicYear and updateAcademicYear pass authenticated: true in request options", async () => {
+    const calls = [];
+    await deleteAcademicYear({
+        request: async (path, options) => { calls.push(options); return ok({}); },
+        yearId: "y1"
+    });
+    assert.equal(calls[0]?.authenticated, true);
+
+    await updateAcademicYear({
+        request: async (path, options) => { calls.push(options); return ok({}); },
+        yearId: "y1",
+        data: { name: "2026" }
+    });
+    assert.equal(calls[1]?.authenticated, true);
 });

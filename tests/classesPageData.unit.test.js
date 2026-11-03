@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { updateClass } from "../src/pages/classesPageData.js";
+import { createClass, deleteClass, updateClass } from "../src/pages/classesPageData.js";
 import {
     CONTROL_PERMISSIONS,
     PAGE_PERMISSIONS,
@@ -432,4 +432,170 @@ test("row is updated in local state after a confirmed successful update (ok:true
     assert.equal(updatedClasses[0].name, "Grade 10 Revised");
     assert.equal(updatedClasses[0].academicYear._id, "year-2");
     assert.equal(updatedClasses[1].name, "Grade 11");
+});
+
+// ---------------------------------------------------------------------------
+// createClass — helper contract & authentication
+// ---------------------------------------------------------------------------
+
+test("createClass sends an authenticated POST to /api/classes with sanitized payload", async () => {
+    const calls = [];
+    const created = {
+        _id: "class-new",
+        name: "Computer Science 1A",
+        academicYear: "year-1"
+    };
+
+    const result = await createClass({
+        request: async (path, options) => {
+            calls.push({ path, options });
+            return ok(created);
+        },
+        data: {
+            name: "  Computer Science 1A  ",
+            academicYear: "  year-1  "
+        }
+    });
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].path, "/api/classes");
+    assert.equal(calls[0].options?.method, "POST");
+    assert.equal(calls[0].options?.authenticated, true);
+    assert.deepEqual(calls[0].options?.body, {
+        name: "Computer Science 1A",
+        academicYear: "year-1"
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.data, created);
+    assert.equal(result.message, "Class created successfully!");
+});
+
+test("createClass validates request, data, and required fields", async () => {
+    let called = false;
+    const req = async () => { called = true; return ok({}); };
+
+    // Request missing/invalid
+    const r1 = await createClass({ data: { name: "CS", academicYear: "y1" } });
+    assert.equal(r1.ok, false);
+    assert.equal(r1.message, "A valid request function is required.");
+
+    // Data missing/invalid
+    const r2 = await createClass({ request: req });
+    assert.equal(r2.ok, false);
+    assert.equal(r2.message, "Class data is required.");
+
+    // Name missing
+    const r3 = await createClass({ request: req, data: { name: "  ", academicYear: "y1" } });
+    assert.equal(r3.ok, false);
+    assert.equal(r3.message, "Class name is required.");
+
+    // Academic year missing
+    const r4 = await createClass({ request: req, data: { name: "CS", academicYear: "  " } });
+    assert.equal(r4.ok, false);
+    assert.equal(r4.message, "Academic year selection is required.");
+
+    assert.equal(called, false);
+});
+
+test("createClass handles 409 duplicate, 503 unavailable, and network failure", async () => {
+    // 409
+    const r409 = await createClass({
+        request: async () => fail(409, { message: "Class already exists in year" }),
+        data: { name: "CS", academicYear: "y1" }
+    });
+    assert.equal(r409.ok, false);
+    assert.equal(r409.status, 409);
+    assert.equal(r409.message, "Class already exists in year");
+
+    // 503
+    const r503 = await createClass({
+        request: async () => fail(503),
+        data: { name: "CS", academicYear: "y1" }
+    });
+    assert.equal(r503.ok, false);
+    assert.equal(r503.status, 503);
+    assert.equal(r503.message, "The server is temporarily unavailable. Please try again later.");
+
+    // Network error
+    const rNet = await createClass({
+        request: async () => { throw new Error("Offline"); },
+        data: { name: "CS", academicYear: "y1" }
+    });
+    assert.equal(rNet.ok, false);
+    assert.equal(rNet.message, "Could not connect to the server.");
+});
+
+// ---------------------------------------------------------------------------
+// deleteClass — helper contract & authentication
+// ---------------------------------------------------------------------------
+
+test("deleteClass sends an authenticated DELETE to /api/classes/:id", async () => {
+    const calls = [];
+    const result = await deleteClass({
+        request: async (path, options) => {
+            calls.push({ path, options });
+            return ok({ message: "Class deleted successfully" });
+        },
+        classId: "  class-123  "
+    });
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].path, "/api/classes/class-123");
+    assert.equal(calls[0].options?.method, "DELETE");
+    assert.equal(calls[0].options?.authenticated, true);
+    assert.equal(result.ok, true);
+    assert.equal(result.message, "Class deleted successfully");
+});
+
+test("deleteClass validates classId and request parameters", async () => {
+    let called = false;
+    const req = async () => { called = true; return ok({}); };
+
+    const r1 = await deleteClass({ classId: "c1" });
+    assert.equal(r1.ok, false);
+    assert.equal(r1.message, "A valid request function is required.");
+
+    for (const invalidId of [null, undefined, "", "   ", 123]) {
+        const r2 = await deleteClass({ request: req, classId: invalidId });
+        assert.equal(r2.ok, false);
+        assert.equal(r2.message, "Class ID is required.");
+    }
+
+    assert.equal(called, false);
+});
+
+test("deleteClass handles 404, 409 conflict, and 503 unavailable", async () => {
+    const r404 = await deleteClass({
+        request: async () => fail(404, { message: "Class not found" }),
+        classId: "c-missing"
+    });
+    assert.equal(r404.ok, false);
+    assert.equal(r404.status, 404);
+    assert.equal(r404.message, "Class not found");
+
+    const r409 = await deleteClass({
+        request: async () => fail(409, { message: "Cannot delete class with existing sections or students." }),
+        classId: "c-active"
+    });
+    assert.equal(r409.ok, false);
+    assert.equal(r409.status, 409);
+    assert.equal(r409.message, "Cannot delete class with existing sections or students.");
+
+    const r503 = await deleteClass({
+        request: async () => fail(503),
+        classId: "c-trans"
+    });
+    assert.equal(r503.ok, false);
+    assert.equal(r503.status, 503);
+    assert.equal(r503.message, "The server is temporarily unavailable. Please try again later.");
+});
+
+test("updateClass passes authenticated: true in request options", async () => {
+    const calls = [];
+    await updateClass({
+        request: async (path, options) => { calls.push(options); return ok({}); },
+        classId: "c1",
+        data: { name: "Class A" }
+    });
+    assert.equal(calls[0]?.authenticated, true);
 });

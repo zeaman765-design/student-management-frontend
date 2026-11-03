@@ -6,6 +6,191 @@
  */
 
 /**
+ * Create a new class.
+ *
+ * Parameters:
+ *   request: injected authenticated request function
+ *   data: { name, academicYear }
+ *
+ * Returns:
+ *   { ok: true,  status, data, message }   — server confirmed creation
+ *   { ok: false, status?, message }        — validation error, conflict, server error, or network failure
+ */
+export async function createClass({ request, data } = {}) {
+    if (typeof request !== "function") {
+        return {
+            ok: false,
+            message: "A valid request function is required."
+        };
+    }
+
+    if (!data || typeof data !== "object") {
+        return {
+            ok: false,
+            message: "Class data is required."
+        };
+    }
+
+    const { name, academicYear } = data;
+
+    if (!name || typeof name !== "string" || !name.trim()) {
+        return {
+            ok: false,
+            message: "Class name is required."
+        };
+    }
+
+    if (!academicYear || typeof academicYear !== "string" || !academicYear.trim()) {
+        return {
+            ok: false,
+            message: "Academic year selection is required."
+        };
+    }
+
+    const body = {
+        name: name.trim(),
+        academicYear: academicYear.trim()
+    };
+
+    let result;
+    try {
+        result = await request("/api/classes", {
+            method: "POST",
+            authenticated: true,
+            body
+        });
+    } catch {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result || !result.response) {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result.response.ok) {
+        const message = result.data?.message;
+        if (result.response.status === 409) {
+            return {
+                ok: false,
+                status: 409,
+                message: message || "A class with this name already exists in this academic year."
+            };
+        }
+        if (result.response.status === 503) {
+            return {
+                ok: false,
+                status: 503,
+                message: message || "The server is temporarily unavailable. Please try again later."
+            };
+        }
+        return {
+            ok: false,
+            status: result.response.status,
+            message: message || "Failed to create class."
+        };
+    }
+
+    return {
+        ok: true,
+        status: result.response.status,
+        data: result.data,
+        message: typeof result.data?.message === "string" ? result.data.message : "Class created successfully!"
+    };
+}
+
+/**
+ * Delete an existing class by ID.
+ *
+ * Parameters:
+ *   request: injected authenticated request function
+ *   classId: ID of the class to delete
+ *
+ * Returns:
+ *   { ok: true,  status, data, message }   — server confirmed deletion
+ *   { ok: false, status?, message }        — validation error, conflict, server error, or network failure
+ */
+export async function deleteClass({ request, classId } = {}) {
+    if (typeof request !== "function") {
+        return {
+            ok: false,
+            message: "A valid request function is required."
+        };
+    }
+
+    if (!classId || typeof classId !== "string" || !classId.trim()) {
+        return {
+            ok: false,
+            message: "Class ID is required."
+        };
+    }
+
+    const trimmedId = classId.trim();
+
+    let result;
+    try {
+        result = await request(`/api/classes/${encodeURIComponent(trimmedId)}`, {
+            method: "DELETE",
+            authenticated: true
+        });
+    } catch {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result || !result.response) {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result.response.ok) {
+        const message = result.data?.message;
+        if (result.response.status === 409) {
+            return {
+                ok: false,
+                status: 409,
+                message: message || "Cannot delete class with existing sections or students."
+            };
+        }
+        if (result.response.status === 404) {
+            return {
+                ok: false,
+                status: 404,
+                message: message || "Class not found."
+            };
+        }
+        if (result.response.status === 503) {
+            return {
+                ok: false,
+                status: 503,
+                message: message || "The server is temporarily unavailable. Please try again later."
+            };
+        }
+        return {
+            ok: false,
+            status: result.response.status,
+            message: message || "Failed to delete class."
+        };
+    }
+
+    return {
+        ok: true,
+        status: result.response.status,
+        data: result.data,
+        message: typeof result.data?.message === "string" ? result.data.message : "Class deleted successfully!"
+    };
+}
+
+/**
  * Update an existing class by ID.
  *
  * Parameters:
@@ -76,6 +261,7 @@ export async function updateClass({ request, classId, data } = {}) {
     try {
         result = await request(`/api/classes/${encodeURIComponent(trimmedId)}`, {
             method: "PUT",
+            authenticated: true,
             body
         });
     } catch {

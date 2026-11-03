@@ -7,7 +7,7 @@ import {
     hasPermission
 } from "../auth/permissions";
 import { usePermissions } from "../hooks/usePermissions";
-import { loadSectionsPageData, deleteSection, updateSection } from "./sectionsPageData";
+import { loadSectionsPageData, createSection, deleteSection, updateSection } from "./sectionsPageData";
 import { LIST_LOAD_STATES, deriveListState } from "./listLoadState";
 import "./Sections.css";
 function Sections() {
@@ -44,7 +44,7 @@ function Sections() {
         setDeletingId(section._id);
 
         const result = await deleteSection({
-            request: (path, options) => apiRequest(path, { ...options, authenticated: true }),
+            request: apiRequest,
             sectionId: section._id
         });
 
@@ -107,7 +107,7 @@ function Sections() {
         setMessage("");
 
         const result = await updateSection({
-            request: (path, options) => apiRequest(path, { ...options, authenticated: true }),
+            request: apiRequest,
             sectionId: editingSection._id,
             data: {
                 name: editingSection.name.trim(),
@@ -151,7 +151,7 @@ function Sections() {
 
         const loadData = async () => {
             const data = await loadSectionsPageData({
-                request: (path) => apiRequest(path, { authenticated: true }),
+                request: apiRequest,
                 canReadClasses
             });
 
@@ -224,23 +224,22 @@ function Sections() {
                         setMessage("");
 
                         try {
-                            const { response, data } = await apiRequest("/api/sections", {
-                                method: "POST",
-                                authenticated: true,
-                                body: {
+                            const result = await createSection({
+                                request: apiRequest,
+                                data: {
                                     name: sectionName,
                                     classId: selectedClass,
                                     capacity: Number(capacity)
                                 }
                             });
 
-                            if (!response.ok) {
-                                setMessage(data.message || "Failed to create section.");
+                            if (!result.ok) {
+                                setMessage(result.message || "Failed to create section.");
                                 return;
                             }
 
                             const createdSection = {
-                                ...data,
+                                ...result.data,
                                 class: classes.find(
                                     (schoolClass) => schoolClass._id === selectedClass
                                 )
@@ -255,7 +254,7 @@ function Sections() {
                             setSectionName("");
                             setSelectedClass("");
                             setCapacity("40");
-                            setMessage("Section created successfully!");
+                            setMessage(result.message || "Section created successfully!");
                         } catch {
                             setMessage("Could not connect to the server.");
                         }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadSectionsPageData, deleteSection, updateSection } from "../src/pages/sectionsPageData.js";
+import { loadSectionsPageData, createSection, deleteSection, updateSection } from "../src/pages/sectionsPageData.js";
 
 const ok = (data) => ({ response: { ok: true, status: 200 }, data });
 const denied = () => ({ response: { ok: false, status: 403 }, data: { message: "Access denied" } });
@@ -651,4 +651,146 @@ test("updateSection validates that at least one field to update is required with
 test("CONTROL_PERMISSIONS.updateSection equals 'sections:update'", async () => {
     const { CONTROL_PERMISSIONS } = await import("../src/auth/permissions.js");
     assert.equal(CONTROL_PERMISSIONS.updateSection, "sections:update");
+});
+
+// ---------------------------------------------------------------------------
+// createSection — helper contract & authentication
+// ---------------------------------------------------------------------------
+
+test("createSection sends an authenticated POST to /api/sections with sanitized payload", async () => {
+    const calls = [];
+    const created = {
+        _id: "sec-new",
+        name: "Section A",
+        classId: "class-1",
+        capacity: 35
+    };
+
+    const result = await createSection({
+        request: async (path, options) => {
+            calls.push({ path, options });
+            return ok(created);
+        },
+        data: {
+            name: "  Section A  ",
+            classId: "  class-1  ",
+            capacity: 35
+        }
+    });
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].path, "/api/sections");
+    assert.equal(calls[0].options?.method, "POST");
+    assert.equal(calls[0].options?.authenticated, true);
+    assert.deepEqual(calls[0].options?.body, {
+        name: "Section A",
+        classId: "class-1",
+        capacity: 35
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.data, created);
+    assert.equal(result.message, "Section created successfully!");
+});
+
+test("createSection defaults capacity to 40 when omitted or empty", async () => {
+    const calls = [];
+    await createSection({
+        request: async (path, options) => {
+            calls.push({ path, options });
+            return ok({});
+        },
+        data: {
+            name: "Section B",
+            classId: "class-1"
+        }
+    });
+
+    assert.equal(calls[0].options.body.capacity, 40);
+});
+
+test("createSection validates request, data, and required fields", async () => {
+    let called = false;
+    const req = async () => { called = true; return ok({}); };
+
+    // Request missing/invalid
+    const r1 = await createSection({ data: { name: "Sec", classId: "c1" } });
+    assert.equal(r1.ok, false);
+    assert.equal(r1.message, "A valid request function is required.");
+
+    // Data missing/invalid
+    const r2 = await createSection({ request: req });
+    assert.equal(r2.ok, false);
+    assert.equal(r2.message, "Section data is required.");
+
+    // Name missing
+    const r3 = await createSection({ request: req, data: { name: "  ", classId: "c1" } });
+    assert.equal(r3.ok, false);
+    assert.equal(r3.message, "Section name is required.");
+
+    // Class missing
+    const r4 = await createSection({ request: req, data: { name: "Sec", classId: "  " } });
+    assert.equal(r4.ok, false);
+    assert.equal(r4.message, "Class selection is required.");
+
+    // Capacity invalid
+    for (const invCap of [-1, 0, 1.5, "ten", NaN]) {
+        const r5 = await createSection({ request: req, data: { name: "Sec", classId: "c1", capacity: invCap } });
+        assert.equal(r5.ok, false);
+        assert.equal(r5.message, "Capacity must be a positive integer.");
+    }
+
+    assert.equal(called, false);
+});
+
+test("createSection handles 409 duplicate, 503 unavailable, and network failure", async () => {
+    // 409
+    const r409 = await createSection({
+        request: async () => ({ response: { ok: false, status: 409 }, data: { message: "Section duplicate" } }),
+        data: { name: "Sec", classId: "c1" }
+    });
+    assert.equal(r409.ok, false);
+    assert.equal(r409.status, 409);
+    assert.equal(r409.message, "Section duplicate");
+
+    // 503
+    const r503 = await createSection({
+        request: async () => ({ response: { ok: false, status: 503 } }),
+        data: { name: "Sec", classId: "c1" }
+    });
+    assert.equal(r503.ok, false);
+    assert.equal(r503.status, 503);
+    assert.equal(r503.message, "The server is temporarily unavailable. Please try again later.");
+
+    // Network error
+    const rNet = await createSection({
+        request: async () => { throw new Error("Offline"); },
+        data: { name: "Sec", classId: "c1" }
+    });
+    assert.equal(rNet.ok, false);
+    assert.equal(rNet.message, "Could not connect to the server.");
+});
+
+test("deleteSection, updateSection, and loadSectionsPageData pass authenticated: true", async () => {
+    const calls = [];
+    await deleteSection({
+        request: async (path, options) => { calls.push(options); return ok({}); },
+        sectionId: "sec-1"
+    });
+    assert.equal(calls[0]?.authenticated, true);
+
+    await updateSection({
+        request: async (path, options) => { calls.push(options); return ok({}); },
+        sectionId: "sec-1",
+        data: { name: "Updated" }
+    });
+    assert.equal(calls[1]?.authenticated, true);
+
+    const loadCalls = [];
+    await loadSectionsPageData({
+        request: async (path, options) => { loadCalls.push({ path, options }); return ok([]); },
+        canReadClasses: true
+    });
+    assert.equal(loadCalls.length, 2);
+    assert.equal(loadCalls[0].options?.authenticated, true);
+    assert.equal(loadCalls[1].options?.authenticated, true);
 });
