@@ -1,0 +1,19 @@
+/* Academic Record Card styles */
+.academic-record-card {
+    border-top: 3px solid #2563eb;
+    margin-bottom: 24px;
+}
+
+.profile-academic-alert {
+    margin-top: 18px;
+    margin-bottom: 0;
+}
+
+.profile-no-record-note {
+    padding: 20px 0;
+    color: #64748b;
+    font-size: 14px;
+    font-style: italic;
+    margin: 0;
+}
+

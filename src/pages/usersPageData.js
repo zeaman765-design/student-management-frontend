@@ -19,8 +19,8 @@ export async function loadUsersPageData({ request } = {}) {
     }
 
     const [usersResult, profileResult] = await Promise.all([
-        readResult(request, "/api/users/admin"),
-        readResult(request, "/api/users/profile")
+        readResult(request, "/api/users/admin", { authenticated: true }),
+        readResult(request, "/api/users/profile", { authenticated: true })
     ]);
 
     if (!usersResult) {
@@ -96,7 +96,8 @@ export async function deleteUserAccount({ request, userId } = {}) {
     let result;
     try {
         result = await request(`/api/users/${encodeURIComponent(trimmedId)}`, {
-            method: "DELETE"
+            method: "DELETE",
+            authenticated: true
         });
     } catch {
         return {

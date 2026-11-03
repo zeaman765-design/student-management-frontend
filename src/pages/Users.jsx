@@ -14,6 +14,7 @@ function Users() {
     const [actionMessage, setActionMessage] = useState("");
     const [actionError, setActionError] = useState("");
     const [deletingId, setDeletingId] = useState(null);
+    const [confirmDelete, setConfirmDelete] = useState(null);
 
     const { permissions } = usePermissions();
     const canDeleteUser = hasPermission(permissions, CONTROL_PERMISSIONS.deleteUser);
@@ -24,7 +25,7 @@ function Users() {
         setLoadError("");
 
         const result = await loadUsersPageData({
-            request: (path, options) => apiRequest(path, { ...options, authenticated: true })
+            request: apiRequest
         });
 
         if (result.error) {
@@ -42,7 +43,7 @@ function Users() {
         fetchUsers();
     }, [fetchUsers]);
 
-    const handleDeleteUser = async (user) => {
+    const handleRequestDelete = (user) => {
         if (!user || !user._id) return;
 
         // Prevent self-deletion before sending any request
@@ -55,34 +56,101 @@ function Users() {
         // Prevent duplicate requests while an operation is in flight
         if (deletingId) return;
 
-        const confirmed = window.confirm(
-            `Are you sure you want to delete user "${user.name}" (${user.email})? This action cannot be undone.`
-        );
-        if (!confirmed) return;
+        setActionError("");
+        setActionMessage("");
+        setConfirmDelete(user);
+    };
+
+    const handleConfirmDelete = async () => {
+        if (!confirmDelete || deletingId || !canDeleteUser) return;
+        const user = confirmDelete;
 
         setDeletingId(user._id);
         setActionMessage("");
         setActionError("");
 
-        const result = await deleteUserAccount({
-            request: (path, options) => apiRequest(path, { ...options, authenticated: true }),
-            userId: user._id
-        });
+        try {
+            const result = await deleteUserAccount({
+                request: apiRequest,
+                userId: user._id
+            });
 
-        if (result.ok) {
-            setUsers((previous) => previous.filter((u) => u._id !== user._id));
-            setActionMessage(result.message || "User deleted successfully.");
-            setActionError("");
-        } else {
-            setActionError(result.message || "Failed to delete user.");
+            if (result.ok) {
+                setUsers((previous) => previous.filter((u) => u._id !== user._id));
+                setActionMessage(result.message || "User deleted successfully.");
+                setActionError("");
+            } else {
+                setActionError(result.message || "Failed to delete user.");
+                setActionMessage("");
+            }
+        } catch {
+            setActionError("Could not connect to the server.");
             setActionMessage("");
+        } finally {
+            setDeletingId(null);
+            setConfirmDelete(null);
         }
-
-        setDeletingId(null);
     };
+
+    const handleCancelDelete = () => {
+        if (deletingId) return;
+        setConfirmDelete(null);
+    };
+
+    useEffect(() => {
+        if (!confirmDelete) return undefined;
+
+        const handleKeyDown = (event) => {
+            if (event.key === "Escape") {
+                if (deletingId) return;
+                setConfirmDelete(null);
+            }
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => {
+            window.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [confirmDelete, deletingId]);
 
     return (
         <div className="users-page">
+            {confirmDelete && (
+                <div
+                    className="users-confirm-overlay"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="users-confirm-heading"
+                    aria-describedby="users-confirm-desc"
+                >
+                    <div className="users-confirm-dialog">
+                        <h2 id="users-confirm-heading">Delete User</h2>
+                        <p id="users-confirm-desc">
+                            Are you sure you want to delete user <strong>"{confirmDelete.name}"</strong> ({confirmDelete.email})?
+                            This action cannot be undone.
+                        </p>
+                        <div className="users-confirm-actions">
+                            <button
+                                type="button"
+                                className="users-confirm-delete-button"
+                                onClick={handleConfirmDelete}
+                                disabled={Boolean(deletingId)}
+                            >
+                                {deletingId === confirmDelete._id ? "Deleting…" : "Delete"}
+                            </button>
+                            <button
+                                type="button"
+                                className="users-confirm-cancel-button"
+                                onClick={handleCancelDelete}
+                                disabled={Boolean(deletingId)}
+                                autoFocus
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
             <div className="users-heading">
                 <div>
                     <p className="eyebrow">ADMINISTRATION</p>
@@ -187,9 +255,10 @@ function Users() {
                                                     <button
                                                         type="button"
                                                         className="delete-user-button"
-                                                        onClick={() => handleDeleteUser(user)}
+                                                        onClick={() => handleRequestDelete(user)}
                                                         disabled={isDeleting || Boolean(deletingId)}
                                                         title={`Delete user ${user.name}`}
+                                                        aria-label={`Delete user ${user.name}`}
                                                     >
                                                         {isDeleting ? "Deleting…" : "Delete"}
                                                     </button>

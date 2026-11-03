@@ -382,3 +382,32 @@ test("users page route and control permissions enforce canonical keys", () => {
         requiredPermission: PAGE_PERMISSIONS.users
     }), "granted");
 });
+
+test("loadUsersPageData and deleteUserAccount pass authenticated: true in request options", async () => {
+    const loadCalls = [];
+    await loadUsersPageData({
+        request: async (path, options) => {
+            loadCalls.push({ path, options });
+            if (path === "/api/users/admin") {
+                return { response: { ok: true, status: 200 }, data: { users: [] } };
+            }
+            return { response: { ok: true, status: 200 }, data: { user: { _id: "u1" } } };
+        }
+    });
+
+    assert.equal(loadCalls.length, 2);
+    assert.equal(loadCalls[0].options?.authenticated, true);
+    assert.equal(loadCalls[1].options?.authenticated, true);
+
+    const deleteCalls = [];
+    await deleteUserAccount({
+        request: async (path, options) => {
+            deleteCalls.push({ path, options });
+            return { response: { ok: true, status: 200 }, data: { message: "User deleted" } };
+        },
+        userId: "u2"
+    });
+
+    assert.equal(deleteCalls.length, 1);
+    assert.equal(deleteCalls[0].options?.authenticated, true);
+});

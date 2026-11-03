@@ -6,6 +6,153 @@
  */
 
 /**
+ * Create a new student record.
+ *
+ * Parameters:
+ *   request: injected authenticated request function
+ *   data: { name, age, department, year, class, section }
+ *
+ * Returns:
+ *   { ok: true,  status, data, message }   — server confirmed creation
+ *   { ok: false, status?, message }        — validation error, conflict, server error, or network failure
+ */
+export async function createStudent({ request, data } = {}) {
+    if (typeof request !== "function") {
+        return {
+            ok: false,
+            message: "A valid request function is required."
+        };
+    }
+
+    if (!data || typeof data !== "object") {
+        return {
+            ok: false,
+            message: "Student data is required."
+        };
+    }
+
+    const { name, age, department, year } = data;
+    const classVal = data.class !== undefined ? data.class : data.classId;
+    const sectionVal = data.section !== undefined ? data.section : data.sectionId;
+
+    if (!name || typeof name !== "string" || !name.trim()) {
+        return {
+            ok: false,
+            message: "Student name is required."
+        };
+    }
+
+    if (age === undefined || age === null || !Number.isInteger(age) || age < 15 || age > 100) {
+        return {
+            ok: false,
+            message: "Age must be an integer between 15 and 100."
+        };
+    }
+
+    if (!department || typeof department !== "string" || !department.trim()) {
+        return {
+            ok: false,
+            message: "Department is required."
+        };
+    }
+
+    if (year === undefined || year === null || !Number.isInteger(year) || year < 1 || year > 6) {
+        return {
+            ok: false,
+            message: "Year must be an integer between 1 and 6."
+        };
+    }
+
+    if (classVal !== undefined && classVal !== null) {
+        if (typeof classVal !== "string" || !classVal.trim()) {
+            return {
+                ok: false,
+                message: "Class ID must be a valid identifier or null."
+            };
+        }
+    }
+
+    if (sectionVal !== undefined && sectionVal !== null) {
+        if (typeof sectionVal !== "string" || !sectionVal.trim()) {
+            return {
+                ok: false,
+                message: "Section ID must be a valid identifier or null."
+            };
+        }
+    }
+
+    const normalizedClass = (classVal !== undefined && classVal !== null && typeof classVal === "string" && classVal.trim()) ? classVal.trim() : null;
+    const normalizedSection = (sectionVal !== undefined && sectionVal !== null && typeof sectionVal === "string" && sectionVal.trim()) ? sectionVal.trim() : null;
+
+    if (!normalizedClass && normalizedSection) {
+        return {
+            ok: false,
+            message: "A student cannot be assigned to a section without an assigned class."
+        };
+    }
+
+    const body = {
+        name: name.trim(),
+        age,
+        department: department.trim(),
+        year,
+        class: normalizedClass,
+        section: normalizedSection
+    };
+
+    let result;
+    try {
+        result = await request("/api/students", {
+            method: "POST",
+            authenticated: true,
+            body
+        });
+    } catch {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result || !result.response) {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result.response.ok) {
+        const message = result.data?.message;
+        if (result.response.status === 409) {
+            return {
+                ok: false,
+                status: 409,
+                message: message || "A student with these details already exists or section capacity was reached."
+            };
+        }
+        if (result.response.status === 503) {
+            return {
+                ok: false,
+                status: 503,
+                message: message || "The server is temporarily unavailable. Please try again later."
+            };
+        }
+        return {
+            ok: false,
+            status: result.response.status,
+            message: message || "Failed to create student."
+        };
+    }
+
+    return {
+        ok: true,
+        status: result.response.status,
+        data: result.data,
+        message: typeof result.data?.message === "string" ? result.data.message : "Student created successfully!"
+    };
+}
+
+/**
  * Update an existing student by ID.
  *
  * Parameters:
@@ -167,6 +314,92 @@ export async function updateStudent({ request, studentId, data } = {}) {
 }
 
 /**
+ * Delete a student by ID.
+ *
+ * Parameters:
+ *   request: injected authenticated request function
+ *   studentId: ID of the student to delete
+ *
+ * Returns:
+ *   { ok: true,  status, data, message }   — server confirmed deletion
+ *   { ok: false, status?, message }        — validation error, conflict, server error, or network failure
+ */
+export async function deleteStudent({ request, studentId } = {}) {
+    if (typeof request !== "function") {
+        return {
+            ok: false,
+            message: "A valid request function is required."
+        };
+    }
+
+    if (!studentId || typeof studentId !== "string" || !studentId.trim()) {
+        return {
+            ok: false,
+            message: "Student ID is required."
+        };
+    }
+
+    const trimmedId = studentId.trim();
+
+    let result;
+    try {
+        result = await request(`/api/students/${encodeURIComponent(trimmedId)}`, {
+            method: "DELETE",
+            authenticated: true
+        });
+    } catch {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result || !result.response) {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result.response.ok) {
+        const message = result.data?.message;
+        if (result.response.status === 409) {
+            return {
+                ok: false,
+                status: 409,
+                message: message || "Cannot delete student because the record is linked, verified, or changed."
+            };
+        }
+        if (result.response.status === 404) {
+            return {
+                ok: false,
+                status: 404,
+                message: message || "Student not found."
+            };
+        }
+        if (result.response.status === 503) {
+            return {
+                ok: false,
+                status: 503,
+                message: message || "The server is temporarily unavailable. Please try again later."
+            };
+        }
+        return {
+            ok: false,
+            status: result.response.status,
+            message: message || "Failed to delete student."
+        };
+    }
+
+    return {
+        ok: true,
+        status: result.response.status,
+        data: result.data,
+        message: typeof result.data?.message === "string" ? result.data.message : "Student deleted successfully."
+    };
+}
+
+/**
  * Resolve a displayable class name for a student record.
  *
  * Parameters:
@@ -286,5 +519,94 @@ export function formatStudentDisplay(student, { classes = [], sections = [] } = 
     return {
         className: getStudentClassLabel(student.class, classes),
         sectionName: getStudentSectionLabel(student.section, sections)
+    };
+}
+
+export const STUDENT_ID_STORAGE_KEY = "astu_student_id";
+
+/**
+ * Retrieve a single student record by ID.
+ *
+ * Parameters:
+ *   request: injected authenticated request function
+ *   studentId: string database ID of the student record
+ *
+ * Returns:
+ *   { ok: true, status: 200, data: student }  — student document found
+ *   { ok: false, status?, message }           — validation, 403, 404, 503, or network failure
+ */
+export async function getStudentById({ request, studentId } = {}) {
+    if (typeof request !== "function") {
+        return {
+            ok: false,
+            message: "A valid request function is required."
+        };
+    }
+
+    if (!studentId || typeof studentId !== "string" || !studentId.trim()) {
+        return {
+            ok: false,
+            message: "Student ID is required."
+        };
+    }
+
+    const trimmedId = studentId.trim();
+
+    let result;
+    try {
+        result = await request(`/api/students/${encodeURIComponent(trimmedId)}`, {
+            method: "GET",
+            authenticated: true
+        });
+    } catch {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result || !result.response) {
+        return {
+            ok: false,
+            message: "Could not connect to the server."
+        };
+    }
+
+    if (!result.response.ok) {
+        const status = result.response.status;
+        const message = result.data?.message;
+
+        if (status === 403) {
+            return {
+                ok: false,
+                status: 403,
+                message: message || "You do not have permission to view this student record."
+            };
+        }
+        if (status === 404) {
+            return {
+                ok: false,
+                status: 404,
+                message: message || "Student record not found."
+            };
+        }
+        if (status === 503) {
+            return {
+                ok: false,
+                status: 503,
+                message: message || "Student service is temporarily unavailable."
+            };
+        }
+        return {
+            ok: false,
+            status,
+            message: message || "Failed to load student record."
+        };
+    }
+
+    return {
+        ok: true,
+        status: result.response.status,
+        data: result.data
     };
 }

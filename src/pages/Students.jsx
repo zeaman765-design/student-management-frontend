@@ -1,11 +1,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../api/client";
-import { CONTROL_PERMISSIONS, PAGE_PERMISSIONS, hasPermission } from "../auth/permissions";
+import { CONTROL_PERMISSIONS, PAGE_PERMISSIONS, SYSTEM_ADMIN_PERMISSION, hasPermission } from "../auth/permissions";
 import { usePermissions } from "../hooks/usePermissions";
 import { loadStudentFormOptions } from "./studentFormOptions";
 import { LIST_LOAD_STATES, deriveListState } from "./listLoadState";
-import { updateStudent, getStudentClassLabel, getStudentSectionLabel } from "./studentsPageData";
+import { createStudent, updateStudent, deleteStudent, getStudentClassLabel, getStudentSectionLabel } from "./studentsPageData";
+import {
+    issueVerificationChallenge,
+    loadVerificationEligibleUsers,
+    formatVerificationExpiry,
+    isStudentVerified,
+    isStudentLinkable
+} from "./studentVerificationData";
+import "./StudentVerification.css";
+import "./Students.css";
 
 function Students() {
     const [students, setStudents] = useState([]);
@@ -23,6 +32,8 @@ function Students() {
     const [year, setYear] = useState("");
     const [editingStudent, setEditingStudent] = useState(null);
     const [updating, setUpdating] = useState(false);
+    const [deletingId, setDeletingId] = useState(null);
+    const [confirmDelete, setConfirmDelete] = useState(null);
     const updatingRef = useRef(false);
     const [search, setSearch] = useState("");
     const [sortOrder, setSortOrder] = useState("asc");
@@ -37,6 +48,15 @@ function Students() {
     const canDeleteStudent = hasPermission(permissions, CONTROL_PERMISSIONS.deleteStudent);
     const canReadClasses = hasPermission(permissions, PAGE_PERMISSIONS.classes);
     const canReadSections = hasPermission(permissions, PAGE_PERMISSIONS.sections);
+    const canIssueVerification = hasPermission(permissions, SYSTEM_ADMIN_PERMISSION);
+
+    const [verifyingStudent, setVerifyingStudent] = useState(null);
+    const [eligibleUsers, setEligibleUsers] = useState([]);
+    const [loadingUsers, setLoadingUsers] = useState(false);
+    const [selectedUserId, setSelectedUserId] = useState("");
+    const [issuingChallenge, setIssuingChallenge] = useState(false);
+    const [issuanceSuccess, setIssuanceSuccess] = useState(null);
+    const [issuanceError, setIssuanceError] = useState("");
 
     const studentsPerPage = 5;
     const totalPages = Math.max(
@@ -55,12 +75,15 @@ function Students() {
     const handleCreateStudent = async (e) => {
         e.preventDefault();
 
+        if (creating || !canCreateStudent) return;
+
         if (!name.trim()) {
             setMessage("Student name is required");
             return;
         }
 
-        if (!age || Number(age) < 15 || Number(age) > 100) {
+        const ageNum = Number(age);
+        if (!age || Number.isNaN(ageNum) || !Number.isInteger(ageNum) || ageNum < 15 || ageNum > 100) {
             setMessage("Age must be between 15 and 100");
             return;
         }
@@ -70,8 +93,8 @@ function Students() {
             return;
         }
 
-
-        if (!year || Number(year) < 1 || Number(year) > 6) {
+        const yearNum = Number(year);
+        if (!year || Number.isNaN(yearNum) || !Number.isInteger(yearNum) || yearNum < 1 || yearNum > 6) {
             setMessage("Year must be between 1 and 6");
             return;
         }
@@ -80,25 +103,24 @@ function Students() {
         setMessage("");
 
         try {
-            const { response, data } = await apiRequest("/api/students", {
-                method: "POST",
-                authenticated: true,
-                body: {
+            const result = await createStudent({
+                request: apiRequest,
+                data: {
                     name: name.trim(),
-                    age: Number(age),
+                    age: ageNum,
                     department: department.trim(),
-                    year: Number(year),
+                    year: yearNum,
                     class: selectedClass || null,
                     section: selectedSection || null
                 }
             });
 
-            if (!response.ok) {
-                setMessage(data.message || "Failed to create student.");
+            if (!result.ok) {
+                setMessage(result.message || "Failed to create student.");
                 return;
             }
 
-            setStudents((prev) => [...prev, data]);
+            setStudents((prev) => [...prev, result.data]);
             setCurrentPage(1);
             setName("");
             setAge("");
@@ -107,7 +129,7 @@ function Students() {
             setSelectedSection("");
             setYear("");
             setShowForm(false);
-            setMessage("Student created successfully!");
+            setMessage(result.message || "Student created successfully!");
         } catch {
             setMessage("Could not connect to the server");
         } finally {
@@ -115,26 +137,31 @@ function Students() {
         }
     };
 
-    const handleDeleteStudent = async (id) => {
-        const confirmed = window.confirm(
-            "Are you sure you want to delete this student?"
-        );
+    const handleRequestDelete = (student) => {
+        if (deletingId !== null || updating || creating) return;
+        setMessage("");
+        setConfirmDelete(student);
+    };
 
-        if (!confirmed) return;
-
+    const handleConfirmDelete = async () => {
+        if (!confirmDelete || deletingId !== null || !canDeleteStudent || updating || creating) return;
+        const student = confirmDelete;
+        setDeletingId(student._id);
+        setMessage("");
         try {
-            const { response, data } = await apiRequest(`/api/students/${id}`, {
-                method: "DELETE",
-                authenticated: true
+            const result = await deleteStudent({
+                request: apiRequest,
+                studentId: student._id
             });
 
-            if (!response.ok) {
-                setMessage(data.message || "Failed to delete student.");
+            if (!result.ok) {
+                setMessage(result.message || "Failed to delete student.");
+                setConfirmDelete(null);
                 return;
             }
 
             const updatedStudents = students.filter(
-                (student) => student._id !== id
+                (s) => s._id !== student._id
             );
 
             setStudents(updatedStudents);
@@ -144,10 +171,19 @@ function Students() {
                     Math.max(1, Math.ceil(updatedStudents.length / studentsPerPage))
                 )
             );
-            setMessage("Student deleted successfully!");
+            setMessage(result.message || "Student deleted successfully!");
+            setConfirmDelete(null);
         } catch {
             setMessage("Could not connect to the server");
+            setConfirmDelete(null);
+        } finally {
+            setDeletingId(null);
         }
+    };
+
+    const handleCancelDelete = () => {
+        if (deletingId !== null) return;
+        setConfirmDelete(null);
     };
 
     const handleUpdateStudent = async () => {
@@ -236,6 +272,54 @@ function Students() {
             updatingRef.current = false;
             setUpdating(false);
         }
+    };
+
+    const handleOpenVerification = async (student) => {
+        setVerifyingStudent(student);
+        setSelectedUserId("");
+        setIssuanceSuccess(null);
+        setIssuanceError("");
+        setLoadingUsers(true);
+
+        const result = await loadVerificationEligibleUsers({
+            request: (path, options) => apiRequest(path, { ...options, authenticated: true })
+        });
+
+        if (result.ok) {
+            setEligibleUsers(result.users);
+        } else {
+            setIssuanceError(result.message || "Failed to load user accounts.");
+        }
+        setLoadingUsers(false);
+    };
+
+    const handleIssueVerification = async () => {
+        if (!verifyingStudent || !selectedUserId || issuingChallenge) return;
+
+        setIssuingChallenge(true);
+        setIssuanceError("");
+        setIssuanceSuccess(null);
+
+        const result = await issueVerificationChallenge({
+            request: (path, options) => apiRequest(path, { ...options, authenticated: true }),
+            studentId: verifyingStudent._id,
+            intendedUserId: selectedUserId
+        });
+
+        if (!result.ok) {
+            if (result.notReady) {
+                setIssuanceError("Student verification service is currently disabled or pending activation. Challenge could not be issued.");
+            } else {
+                setIssuanceError(result.message || "Failed to issue verification challenge.");
+            }
+        } else {
+            setIssuanceSuccess({
+                challengeId: result.challengeId,
+                expiresAt: result.expiresAt,
+                message: result.message
+            });
+        }
+        setIssuingChallenge(false);
     };
 
     useEffect(() => {
@@ -768,6 +852,7 @@ function Students() {
                                         <th>STUDY YEAR</th>
                                         <th>CLASS</th>
                                         <th>SECTION</th>
+                                        <th>STATUS</th>
                                         <th>ACTIONS</th>
                                     </tr>
                                 </thead>
@@ -800,7 +885,28 @@ function Students() {
                                             <td>{getStudentClassLabel(student.class, classes)}</td>
                                             <td>{getStudentSectionLabel(student.section, sections)}</td>
                                             <td>
+                                                {isStudentVerified(student) ? (
+                                                    <span className="verification-badge verified" title="Identity Verified">
+                                                        ✓ Verified
+                                                    </span>
+                                                ) : (
+                                                    <span className="verification-badge unverified">
+                                                        Unverified
+                                                    </span>
+                                                )}
+                                            </td>
+                                            <td>
                                                 <div className="student-row-actions">
+                                                    {canIssueVerification && isStudentLinkable(student) && (
+                                                        <button
+                                                            type="button"
+                                                            className="student-edit-button"
+                                                            style={{ background: "#2563eb", color: "#ffffff", borderColor: "#2563eb" }}
+                                                            onClick={() => handleOpenVerification(student)}
+                                                        >
+                                                            Verify ID
+                                                        </button>
+                                                    )}
                                                     {canUpdateStudent && (
                                                         <button
                                                             type="button"
@@ -837,10 +943,11 @@ function Students() {
                                                             type="button"
                                                             className="student-delete-button"
                                                             onClick={() =>
-                                                                handleDeleteStudent(student._id)
+                                                                handleRequestDelete(student)
                                                             }
+                                                            disabled={deletingId !== null || updating || creating}
                                                         >
-                                                            Delete
+                                                            {deletingId === student._id ? "Deleting\u2026" : "Delete"}
                                                         </button>
                                                     )}
                                                 </div>
@@ -896,6 +1003,174 @@ function Students() {
                     </>
                 )}
             </section>
+            {verifyingStudent && (
+                <div className="verification-modal-overlay" role="dialog" aria-modal="true">
+                    <div className="verification-modal">
+                        <div className="verification-modal-header">
+                            <h3>Issue Verification Challenge</h3>
+                            <button
+                                type="button"
+                                className="verification-modal-close"
+                                onClick={() => {
+                                    setVerifyingStudent(null);
+                                    setIssuanceSuccess(null);
+                                    setIssuanceError("");
+                                }}
+                                aria-label="Close"
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        <div className="verification-modal-body">
+                            <div className="verification-target-summary">
+                                <strong>Target Student:</strong> {verifyingStudent.name} (Dept: {verifyingStudent.department}, Year {verifyingStudent.year})
+                            </div>
+
+                            {issuanceSuccess ? (
+                                <div className="verification-success-card" style={{ padding: "8px 0" }}>
+                                    <div className="verification-success-icon" style={{ fontSize: "32px", marginBottom: "8px" }}>✓</div>
+                                    <h4 style={{ margin: "0 0 6px 0", color: "#0f172a" }}>Challenge Issued Successfully</h4>
+                                    <p style={{ margin: "0 0 16px 0", fontSize: "13px", color: "#475569" }}>{issuanceSuccess.message}</p>
+
+                                    <div className="verification-field" style={{ textAlign: "left" }}>
+                                        <label>Challenge ID (provide this to the student):</label>
+                                        <div className="challenge-id-box">{issuanceSuccess.challengeId}</div>
+                                    </div>
+
+                                    <div style={{ marginTop: "12px", fontSize: "12px", color: "#64748b" }}>
+                                        <strong>Expires:</strong> {formatVerificationExpiry(issuanceSuccess.expiresAt)}
+                                    </div>
+
+                                    <div className="verification-notice" style={{ marginTop: "16px", textAlign: "left" }}>
+                                        <span>ℹ</span>
+                                        <div>
+                                            The 43-character verification code has been dispatched to the user's registered email.
+                                            Verification codes are never displayed on screen.
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        className="student-primary-button"
+                                        style={{ marginTop: "16px", width: "100%" }}
+                                        onClick={() => {
+                                            setVerifyingStudent(null);
+                                            setIssuanceSuccess(null);
+                                            setIssuanceError("");
+                                        }}
+                                    >
+                                        Done
+                                    </button>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="verification-notice">
+                                        <span>ℹ</span>
+                                        <div>
+                                            Select the intended user account. The verification challenge will be securely bound to both records,
+                                            and the verification code will be sent directly to the account's existing registered email.
+                                        </div>
+                                    </div>
+
+                                    {issuanceError && (
+                                        <div className="verification-alert error" role="alert">
+                                            {issuanceError}
+                                        </div>
+                                    )}
+
+                                    <div className="verification-field">
+                                        <label htmlFor="intendedUserSelect">Select Intended User Account</label>
+                                        {loadingUsers ? (
+                                            <p style={{ fontSize: "13px", color: "#64748b" }}>Loading registered user accounts...</p>
+                                        ) : (
+                                            <select
+                                                id="intendedUserSelect"
+                                                value={selectedUserId}
+                                                onChange={(e) => setSelectedUserId(e.target.value)}
+                                                disabled={issuingChallenge || eligibleUsers.length === 0}
+                                                style={{ padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                                            >
+                                                <option value="">-- Choose User Account --</option>
+                                                {eligibleUsers.map((u) => (
+                                                    <option key={u._id} value={u._id}>
+                                                        {u.name} ({u.email}) — {u.role}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        )}
+                                        <span className="field-help">
+                                            Only existing user accounts can be selected. Arbitrary email addresses are not permitted.
+                                        </span>
+                                    </div>
+
+                                    <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end", marginTop: "16px" }}>
+                                        <button
+                                            type="button"
+                                            className="student-secondary-button"
+                                            onClick={() => {
+                                                setVerifyingStudent(null);
+                                                setIssuanceSuccess(null);
+                                                setIssuanceError("");
+                                            }}
+                                            disabled={issuingChallenge}
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="student-primary-button"
+                                            onClick={handleIssueVerification}
+                                            disabled={issuingChallenge || !selectedUserId || loadingUsers}
+                                        >
+                                            {issuingChallenge ? "Issuing..." : "Issue Challenge"}
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+            {confirmDelete && (
+                <div
+                    className="students-confirm-overlay"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="confirm-delete-heading"
+                >
+                    <div className="students-confirm-dialog">
+                        <h2 id="confirm-delete-heading">Delete Student</h2>
+                        <p>
+                            Are you sure you want to delete student{" "}
+                            <strong>{confirmDelete.name}</strong>?
+                        </p>
+                        {(confirmDelete.linkedUser || confirmDelete.identityVerifiedAt) && (
+                            <p className="students-confirm-warning">
+                                Warning: This student record has an active linked user account or verified identity and cannot be deleted.
+                            </p>
+                        )}
+                        <div className="students-confirm-actions">
+                            <button
+                                type="button"
+                                className="students-confirm-delete-button"
+                                onClick={handleConfirmDelete}
+                                disabled={deletingId !== null}
+                            >
+                                {deletingId === confirmDelete._id ? "Deleting\u2026" : "Yes, Delete"}
+                            </button>
+                            <button
+                                type="button"
+                                className="students-confirm-cancel-button"
+                                onClick={handleCancelDelete}
+                                disabled={deletingId !== null}
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
