@@ -991,6 +991,11 @@
     font-size: 19px;
 }
 
+.auth-submit-link {
+    text-decoration: none;
+    box-sizing: border-box;
+}
+
 .auth-message {
     padding: 12px;
     border-radius: 8px;

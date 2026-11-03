@@ -39,6 +39,11 @@ function MainLayout({ children }) {
         } catch {
             // Network failure: local logout still completes.
         } finally {
+            try {
+                localStorage.removeItem("astu_student_id");
+            } catch {
+                // Ignore storage errors in restricted contexts
+            }
             permissionSession.logout();
             navigate("/login");
         }

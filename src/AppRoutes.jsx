@@ -11,6 +11,7 @@ import AcademicYears from "./pages/AcademicYears";
 import Classes from "./pages/Classes";
 import Sections from "./pages/Sections";
 import Users from "./pages/Users";
+import StudentVerification from "./pages/StudentVerification";
 import { PAGE_PERMISSIONS } from "./auth/permissions";
 
 function AppRoutes() {
@@ -25,76 +26,86 @@ function AppRoutes() {
                 <Route
                     path="/dashboard"
                     element={
-    <ProtectedRoute>
-        <MainLayout>
-            <Dashboard />
-        </MainLayout>
-    </ProtectedRoute>
-}
+                        <ProtectedRoute>
+                            <MainLayout>
+                                <Dashboard />
+                            </MainLayout>
+                        </ProtectedRoute>
+                    }
                 />
 
                 <Route
                     path="/profile"
                     element={
-    <ProtectedRoute>
-        <MainLayout>
-            <Profile />
-        </MainLayout>
-    </ProtectedRoute>
-}
+                        <ProtectedRoute>
+                            <MainLayout>
+                                <Profile />
+                            </MainLayout>
+                        </ProtectedRoute>
+                    }
                 />
-<Route
-    path="/students"
-   element={
-    <AdminRoute permission={PAGE_PERMISSIONS.students}>
-        <MainLayout>
-            <Students />
-        </MainLayout>
-    </AdminRoute>
-}
-/>
+                <Route
+                    path="/students"
+                    element={
+                        <AdminRoute permission={PAGE_PERMISSIONS.students}>
+                            <MainLayout>
+                                <Students />
+                            </MainLayout>
+                        </AdminRoute>
+                    }
+                />
 
-<Route
-    path="/academic-years"
-    element={
-        <AdminRoute permission={PAGE_PERMISSIONS.academicYears}>
-            <MainLayout>
-                <AcademicYears />
-            </MainLayout>
-        </AdminRoute>
-    }
-/>
+                <Route
+                    path="/academic-years"
+                    element={
+                        <AdminRoute permission={PAGE_PERMISSIONS.academicYears}>
+                            <MainLayout>
+                                <AcademicYears />
+                            </MainLayout>
+                        </AdminRoute>
+                    }
+                />
 
-<Route
-    path="/classes"
-    element={
-        <AdminRoute permission={PAGE_PERMISSIONS.classes}>
-            <MainLayout>
-                <Classes />
-            </MainLayout>
-        </AdminRoute>
-    }
-/>
-<Route
-    path="/sections"
-    element={
-        <AdminRoute permission={PAGE_PERMISSIONS.sections}>
-            <MainLayout>
-                <Sections />
-            </MainLayout>
-        </AdminRoute>
-    }
-/>
-<Route
-    path="/users"
-    element={
-        <AdminRoute permission={PAGE_PERMISSIONS.users}>
-            <MainLayout>
-                <Users />
-            </MainLayout>
-        </AdminRoute>
-    }
-/>
+                <Route
+                    path="/classes"
+                    element={
+                        <AdminRoute permission={PAGE_PERMISSIONS.classes}>
+                            <MainLayout>
+                                <Classes />
+                            </MainLayout>
+                        </AdminRoute>
+                    }
+                />
+                <Route
+                    path="/sections"
+                    element={
+                        <AdminRoute permission={PAGE_PERMISSIONS.sections}>
+                            <MainLayout>
+                                <Sections />
+                            </MainLayout>
+                        </AdminRoute>
+                    }
+                />
+                <Route
+                    path="/users"
+                    element={
+                        <AdminRoute permission={PAGE_PERMISSIONS.users}>
+                            <MainLayout>
+                                <Users />
+                            </MainLayout>
+                        </AdminRoute>
+                    }
+                />
+                <Route
+                    path="/verify-student"
+                    element={
+                        <ProtectedRoute>
+                            <MainLayout>
+                                <StudentVerification />
+                            </MainLayout>
+                        </ProtectedRoute>
+                    }
+                />
             </Routes>
         </BrowserRouter>
     );

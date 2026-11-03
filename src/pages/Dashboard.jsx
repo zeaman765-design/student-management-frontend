@@ -197,6 +197,18 @@ function Dashboard() {
                         </button>
                     )}
 
+                    <button
+                        className="quick-link"
+                        onClick={() => navigate("/verify-student")}
+                    >
+                        <span className="quick-link-icon">✓</span>
+                        <span>
+                            <strong>Verify Identity</strong>
+                            <small>Submit verification challenge code</small>
+                        </span>
+                        <span className="quick-arrow">→</span>
+                    </button>
+
                     <div className="system-status">
                         <span className="status-indicator"></span>
                         <span>

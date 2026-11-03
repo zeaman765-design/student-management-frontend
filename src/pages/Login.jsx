@@ -26,6 +26,11 @@ function Login() {
                 return;
             }
 
+            try {
+                localStorage.removeItem("astu_student_id");
+            } catch {
+                // Ignore storage errors in restricted contexts
+            }
             permissionSession.completeLogin(data.token);
             setMessage("Login successful!");
             navigate("/dashboard");

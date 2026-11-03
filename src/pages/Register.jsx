@@ -142,16 +142,27 @@ function Register() {
                             </div>
                         )}
 
-                        <button
-                            type="submit"
-                            className="auth-submit"
-                            disabled={message === "Creating account..."}
-                        >
-                            {message === "Creating account..."
-                                ? "Creating account..."
-                                : "Create account"}
-                            <span>→</span>
-                        </button>
+                        {message === "Registration successful!" ? (
+                            <Link
+                                to="/login"
+                                className="auth-submit auth-submit-link"
+                                aria-label="Go to login page"
+                            >
+                                <span>Proceed to Login</span>
+                                <span aria-hidden="true">→</span>
+                            </Link>
+                        ) : (
+                            <button
+                                type="submit"
+                                className="auth-submit"
+                                disabled={message === "Creating account..."}
+                            >
+                                {message === "Creating account..."
+                                    ? "Creating account..."
+                                    : "Create account"}
+                                <span>→</span>
+                            </button>
+                        )}
                     </form>
 
                     <div className="auth-divider">

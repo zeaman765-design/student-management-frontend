@@ -23,6 +23,8 @@ function Navbar() {
 
             <Link to="/profile">Profile</Link>
 
+            <Link to="/verify-student">Verify ID</Link>
+
             {canViewStudents && (
                 <Link to="/students">Students</Link>
             )}
