@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../api/client";
 
@@ -8,9 +7,32 @@ function Register() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [message, setMessage] = useState("");
+    const [isDisabled, setIsDisabled] = useState(false);
+
+    useEffect(() => {
+        let active = true;
+        const checkRegistrationStatus = async () => {
+            try {
+                const { response, data } = await apiRequest("/api/auth/register", { method: "GET" });
+                if (!active) return;
+                if (!response.ok || data?.enabled === false) {
+                    setIsDisabled(true);
+                    setMessage(data?.message || "Account creation is unavailable. Please contact your ASTU administrator.");
+                }
+            } catch {
+                // If the status check cannot be completed, allow the user to proceed;
+                // the backend will enforce the registration restriction on submit.
+            }
+        };
+        checkRegistrationStatus();
+        return () => {
+            active = false;
+        };
+    }, []);
 
     const handleRegister = async (e) => {
         e.preventDefault();
+        if (isDisabled) return;
         setMessage("Creating account...");
 
         try {
@@ -24,7 +46,12 @@ function Register() {
             });
 
             if (!response.ok) {
-                setMessage(data.message);
+                if (response.status === 403) {
+                    setIsDisabled(true);
+                    setMessage(data?.message || "Account creation is unavailable. Please contact your ASTU administrator.");
+                } else {
+                    setMessage(data?.message || "Registration failed");
+                }
                 return;
             }
 
@@ -83,7 +110,9 @@ function Register() {
                         <span className="auth-small-label">GET STARTED</span>
                         <h2>Create your account</h2>
                         <p>
-                            Fill in your details below to join StudentHub.
+                            {isDisabled
+                                ? "Public account registration is currently closed. Please contact your ASTU administrator for access."
+                                : "Fill in your details below to join StudentHub."}
                         </p>
                     </div>
 
@@ -97,6 +126,7 @@ function Register() {
                                 onChange={(e) => setName(e.target.value)}
                                 placeholder="Enter your full name"
                                 autoComplete="name"
+                                disabled={isDisabled || message === "Creating account..."}
                                 required
                             />
                         </div>
@@ -110,6 +140,7 @@ function Register() {
                                 onChange={(e) => setEmail(e.target.value)}
                                 placeholder="you@example.com"
                                 autoComplete="email"
+                                disabled={isDisabled || message === "Creating account..."}
                                 required
                             />
                         </div>
@@ -123,26 +154,35 @@ function Register() {
                                 onChange={(e) => setPassword(e.target.value)}
                                 placeholder="Create a password"
                                 autoComplete="new-password"
+                                disabled={isDisabled || message === "Creating account..."}
                                 required
                             />
                         </div>
 
                         {message && (
                             <div
-                                className={`auth-message ${
-                                    message === "Creating account..."
+                                className={`auth-message ${message === "Creating account..."
                                         ? "auth-message-loading"
                                         : message === "Registration successful!"
-                                        ? "auth-message-success"
-                                        : "auth-message-error"
-                                }`}
+                                            ? "auth-message-success"
+                                            : "auth-message-error"
+                                    }`}
                                 role="status"
                             >
                                 {message}
                             </div>
                         )}
 
-                        {message === "Registration successful!" ? (
+                        {isDisabled ? (
+                            <Link
+                                to="/login"
+                                className="auth-submit auth-submit-link"
+                                aria-label="Return to login page"
+                            >
+                                <span>Return to Sign In</span>
+                                <span aria-hidden="true">→</span>
+                            </Link>
+                        ) : message === "Registration successful!" ? (
                             <Link
                                 to="/login"
                                 className="auth-submit auth-submit-link"
